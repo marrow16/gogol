@@ -24,6 +24,7 @@ type Input struct {
 	maxWidth         int
 	decorator        layout.Widget
 	decoratorOnClick func()
+	widthChar        string
 }
 
 func NewInput(theme *material.Theme, filter any, maxLen int, fn func(text string)) *Input {
@@ -88,9 +89,14 @@ func (i *Input) IsFocused(gtx layout.Context) bool {
 func (i *Input) Layout(gtx layout.Context) layout.Dimensions {
 	i.Update(gtx)
 	maxWd := 0
-	if i.maxWidth > 0 {
+	switch {
+	case i.widthChar != "" && i.maxWidth > 0:
+		maxWd = measureText(gtx, i.theme, i.widthChar).Size.X * (i.maxWidth + 1)
+	case i.widthChar != "" && i.editor.MaxLen > 0:
+		maxWd = measureText(gtx, i.theme, i.widthChar).Size.X * (i.editor.MaxLen + 1)
+	case i.maxWidth > 0:
 		maxWd = measureText(gtx, i.theme, "\u2003").Size.X * i.maxWidth
-	} else if i.editor.MaxLen > 0 {
+	case i.editor.MaxLen > 0:
 		maxWd = measureText(gtx, i.theme, "\u2003").Size.X * i.editor.MaxLen
 	}
 	bc, bt := Style.bordering(!i.editor.ReadOnly && i.IsFocused(gtx))

@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder) {
+func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder, callStack []string) {
 	var err error
 	var filename string
 	c.shortcutPrompt = nil
@@ -34,7 +34,7 @@ func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder) {
 	if filename, err = resolveSavePath(c.shortcutVarString(ah)); err == nil {
 		var src []byte
 		if src, err = os.ReadFile(filename); err == nil {
-			rt := c.createJavascriptRuntime(ah)
+			rt := c.createJavascriptRuntime(ah, callStack)
 			requireLoader := func(path string) ([]byte, error) {
 				if !filepath.IsAbs(path) {
 					path = filepath.Join(filepath.Dir(filename), path)
@@ -77,10 +77,10 @@ func runJavascript(rt *goja.Runtime, src string) (err error) {
 	return err
 }
 
-func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder) *goja.Runtime {
+func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder, callStack []string) *goja.Runtime {
 	rt := goja.New()
 	_ = rt.Set("exceptions", false)
-	c.registerJavascriptFunctions(rt, ah)
+	c.registerJavascriptFunctions(rt, ah, callStack)
 	return rt
 }
 
@@ -1605,7 +1605,8 @@ func (c *Core) javascriptPromptsActive() bool {
 	return c.shortcutPrompt != nil || c.shortcutPromptMenu != nil || c.shortcutPromptDialog != nil
 }
 
-func (c *Core) registerJavascriptFunctions(rt *goja.Runtime, ah shortcuts.ActionHolder) {
+func (c *Core) registerJavascriptFunctions(rt *goja.Runtime, ah shortcuts.ActionHolder, callStack []string) {
+	_ = rt.Set("callStack", slices.Clone(callStack))
 	objs := make(map[string]*goja.Object)
 	for name, fn := range jsFunctions {
 		if objName, mName, ok := strings.Cut(name, "."); ok {

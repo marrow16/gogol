@@ -370,7 +370,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				c.gridRecipes.runRecipe()
 			}
 		case shortcuts.Javascript:
-			c.shortcutJavascript(ah)
+			c.shortcutJavascript(ah, callStack)
 		case shortcuts.Record:
 			if ah.HasOperand {
 				if b, err := c.shortcutVarBool(ah); err == nil {

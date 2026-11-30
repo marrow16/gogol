@@ -228,7 +228,7 @@ func (p *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimension
 	txtDims := measureText(gtx, "\u2003").Size
 	for _, i := range p.items {
 		item := i
-		if item.when(response) && !p.isHidden(item) {
+		if item.when(response, p) && !p.isHidden(item) {
 			rows = append(rows, rigid(func(gtx layout.Context) layout.Dimensions {
 				return item.layout(gtx, p, response, txtDims, labelWidth)
 			}))
@@ -351,7 +351,11 @@ func (w *PromptDialogWrapper) Set(name string, value any) {
 	}
 	if !set {
 		// not a known control - just set as named value
-		w.dlg.setValues[name] = value
+		if value == nil {
+			delete(w.dlg.setValues, name)
+		} else {
+			w.dlg.setValues[name] = value
+		}
 	}
 	window.Invalidate()
 }
