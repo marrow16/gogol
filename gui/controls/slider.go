@@ -12,6 +12,7 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"image"
+	"math"
 )
 
 func NewSlider(theme *material.Theme, axis layout.Axis, initial float32) *Slider {
@@ -24,6 +25,8 @@ func NewSlider(theme *material.Theme, axis layout.Axis, initial float32) *Slider
 		fingerSize:    theme.FingerSize,
 		increment:     0.01,
 		pageIncrement: 0.1,
+		trackWidth:    2,
+		thumbSize:     6,
 	}
 }
 
@@ -41,6 +44,36 @@ type Slider struct {
 	bgDrawer      func(gtx layout.Context, dims image.Rectangle) image.Image
 	bgImage       image.Image
 	wrapAround    bool
+	trackWidth    unit.Dp
+	markersMinor  int
+	markersMajor  int
+	steps         int
+	thumbSize     unit.Dp
+}
+
+func (s *Slider) TrackSize(wd int) *Slider {
+	s.trackWidth = unit.Dp(max(wd, 1))
+	return s
+}
+
+func (s *Slider) ThumbSize(sz unit.Dp) *Slider {
+	if sz > 0 {
+		s.thumbSize = sz
+	}
+	return s
+}
+
+func (s *Slider) Markers(minor, major int) *Slider {
+	s.markersMinor, s.markersMajor = minor, major
+	return s
+}
+
+func (s *Slider) LockSteps(steps int) *Slider {
+	s.steps = steps
+	if s.steps > 0 {
+		s.increment = 1.0 / float32(s.steps)
+	}
+	return s
 }
 
 func (s *Slider) OnSubmit(fn func(float32)) *Slider {
@@ -64,9 +97,8 @@ func (s *Slider) Increments(i, pg float32) *Slider {
 }
 
 func (s *Slider) Layout(gtx layout.Context) layout.Dimensions {
-	const thumbRadius unit.Dp = 6
-	tr := gtx.Dp(thumbRadius)
-	trackWidth := gtx.Dp(2)
+	tr := gtx.Dp(s.thumbSize)
+	trackWidth := gtx.Dp(s.trackWidth)
 	axis := s.Axis
 	minLength := tr + 3*tr + tr // keep a minimum length so that the track is always visible
 	// try to expand to finger size, but only if the constraints allow for it...
@@ -82,7 +114,7 @@ func (s *Slider) Layout(gtx layout.Context) layout.Dimensions {
 	o := axis.Convert(image.Pt(tr, 0))
 	trans := op.Offset(o).Push(gtx.Ops)
 	gtx.Constraints.Min = axis.Convert(image.Pt(sizeMain-2*tr, sizeCross))
-	dims := s.value.Layout(gtx, axis, thumbRadius)
+	dims := s.value.Layout(gtx, axis, s.thumbSize)
 	gtx.Constraints.Min = gtx.Constraints.Min.Add(axis.Convert(image.Pt(0, sizeCross)))
 	thumbPos := tr + int(s.value.Value*float32(axis.Convert(dims.Size).X))
 	trans.Pop()
@@ -120,6 +152,33 @@ func (s *Slider) Layout(gtx layout.Context) layout.Dimensions {
 			sizeMain-tr, axis.Convert(track.Max).Y,
 		)
 		paint.FillShape(gtx.Ops, Style.BorderColor, clip.Rect(track).Op())
+		if s.markersMinor > 0 {
+			markerWidth := gtx.Dp(1)
+			markerLenMajor := max((sizeCross/2)-trackWidth-6, 8)
+			markerLenMinor := markerLenMajor / 2
+			minor := s.markersMinor
+			major := s.markersMajor
+			if major == 0 {
+				markerLenMinor = markerLenMajor
+			}
+			for n := range minor + 1 {
+				markerLength := markerLenMinor
+				if major > 0 && n*major%minor == 0 {
+					markerLength = markerLenMajor
+				}
+				// calculate marker position...
+				x := tr + (sizeMain-2*tr)*n/minor
+				// position below the track (horizontal)
+				// or to the right of the track (vertical)...
+				marker := rect(
+					x-markerWidth/2,
+					sizeCross/2+trackWidth/2+gtx.Dp(2),
+					x+(markerWidth+1)/2,
+					sizeCross/2+trackWidth/2+gtx.Dp(2)+markerLength,
+				)
+				paint.FillShape(gtx.Ops, Style.DarkBorder, clip.Rect(marker).Op())
+			}
+		}
 	}
 	// draw thumb...
 	pt := image.Pt(thumbPos, sizeCross/2)
@@ -154,6 +213,15 @@ func (s *Slider) Layout(gtx layout.Context) layout.Dimensions {
 	pointer.CursorPointer.Add(gtx.Ops)
 	stack.Pop()
 	return layout.Dimensions{Size: size}
+}
+
+func (s *Slider) snap() {
+	if s.steps <= 0 {
+		return
+	}
+	if sv := float32(math.Round(float64(s.value.Value)*float64(s.steps))) / float32(s.steps); sv != s.value.Value {
+		s.value.Value = sv
+	}
 }
 
 func (s *Slider) Update(gtx layout.Context) bool {
@@ -248,6 +316,7 @@ func (s *Slider) Update(gtx layout.Context) bool {
 			}
 		}
 	}
+	s.snap()
 	return changed
 }
 
@@ -279,6 +348,7 @@ func (s *Slider) Value() float32 {
 
 func (s *Slider) SetValue(v float32) {
 	s.value.Value = min(1, v)
+	s.snap()
 }
 
 func (s *Slider) IsFocused(gtx layout.Context) bool {

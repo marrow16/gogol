@@ -13,6 +13,7 @@ import (
 
 var Style = Styling{
 	BorderColor:            color.NRGBA{R: 181, G: 181, B: 181, A: 255},
+	DarkBorder:             color.NRGBA{R: 128, G: 128, B: 128, A: 255},
 	BorderFocusedColor:     color.NRGBA{R: 102, G: 128, B: 230, A: 230},
 	BorderThickness:        1,
 	BorderThicknessFocused: 2,
@@ -26,6 +27,7 @@ var Style = Styling{
 
 type Styling struct {
 	BorderColor            color.NRGBA
+	DarkBorder             color.NRGBA
 	BorderFocusedColor     color.NRGBA
 	BorderThickness        unit.Dp
 	BorderThicknessFocused unit.Dp
