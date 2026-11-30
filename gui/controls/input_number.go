@@ -34,12 +34,13 @@ func NewNumberInput[T int | uint | float64](theme *material.Theme, maxLen int, m
 		precision:  -1,
 	}
 	result.input = NewInput(theme, filterFromType(minValue), maxLen, func(text string) {
-		if v, err := result.fromString(text); err == nil {
-			if result.onChangeFn != nil {
-				result.onChangeFn(v)
+		if result.onChangeFn != nil {
+			if v, err := result.fromString(text); err == nil {
+				result.onChangeFn(max(min(v, result.maxValue), result.minValue))
 			}
 		}
 	}).UpDownSupport(result.upDown)
+	result.input.widthChar = "0"
 	return result
 }
 
@@ -211,7 +212,7 @@ func (n *NumberInput[T]) Text() string {
 
 func (n *NumberInput[T]) Current() T {
 	v, _ := n.fromString(n.input.editor.Text())
-	return v
+	return max(min(v, n.maxValue), n.minValue)
 }
 
 func (n *NumberInput[T]) fromString(s string) (T, error) {

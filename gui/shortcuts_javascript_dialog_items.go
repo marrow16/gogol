@@ -53,6 +53,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 	case "text":
 		r := &dialogItemText{
+			parent: parent,
 			whenFn: item.whenFunc(parent.core, rt),
 			name:   name,
 			label:  lbl,
@@ -65,19 +66,25 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		if initial := item.string("initial"); initial != "" {
 			r.input.SetText(initial)
 		}
+		if item.bool("mono", false) {
+			r.input.Mono()
+		}
 		result = r
 	case "label":
 		addLabel = false
 		result = &dialogItemLabel{
-			name:   name,
-			whenFn: item.whenFunc(parent.core, rt),
-			label:  lbl,
-			small:  item.bool("small", false),
-			bold:   item.bool("bold", false),
-			italic: item.bool("italic", false),
-			color:  item.color("color"),
-			indent: item.bool("indent", false),
-			border: item.bool("border", false),
+			name:      name,
+			parent:    parent,
+			whenFn:    item.whenFunc(parent.core, rt),
+			label:     lbl,
+			small:     item.bool("small", false),
+			bold:      item.bool("bold", false),
+			italic:    item.bool("italic", false),
+			color:     item.color("color"),
+			indent:    item.bool("indent", false),
+			border:    item.bool("border", false),
+			alignment: item.string("alignment"),
+			padding:   item.padding(0),
 		}
 	case "link":
 		addLabel = false
@@ -87,6 +94,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		result = &dialogItemLink{
 			name:   name,
+			parent: parent,
 			whenFn: item.whenFunc(parent.core, rt),
 			label:  lbl,
 			url:    url,
@@ -95,6 +103,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		addLabel = false
 		result = &dialogItemSeparator{
 			name:       name,
+			parent:     parent,
 			whenFn:     item.whenFunc(parent.core, rt),
 			width:      max(item.float("width", 16), 4),
 			height:     max(item.float("height", 1), 1),
@@ -119,7 +128,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			}
 			result = r
 		}
-	case "check":
+	case "check", "checkbox":
 		if options, ok := item.arrayString("options"); ok && len(options) > 0 {
 			r := &dialogItemCheck{
 				parent:     parent,
@@ -182,13 +191,14 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			bLabel = "Button"
 		}
 		r := &dialogItemButton{
+			parent: parent,
 			whenFn: item.whenFunc(parent.core, rt),
 			name:   name,
 			label:  bLabel,
 		}
 		r.onClick, _ = item.jsFunc("onClick")
 		if item.bool("flat", false) {
-			r.flatButton = controls.NewFlatButton(theme, bLabel).Inset(layout.Inset{Top: 2, Bottom: 3, Left: 4, Right: 4})
+			r.flatButton = controls.NewFlatButton(theme, bLabel).Inset(layout.Inset{Top: 0, Bottom: 2, Left: 4, Right: 4})
 		} else {
 			r.button = controls.NewButton(theme, bLabel)
 		}
@@ -292,7 +302,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			axis = layout.Vertical
 		}
 		initial := min(max(item.float("initial", 0), 0), 1)
-		result = &dialogItemSlider{
+		r := &dialogItemSlider{
 			parent:  parent,
 			whenFn:  item.whenFunc(parent.core, rt),
 			name:    name,
@@ -301,6 +311,10 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			width:   max(item.float("width", 16), 6),
 			height:  unit.Dp(max(item.integer("height", 0), 32)),
 		}
+		if item.bool("square", false) {
+			r.control.Square()
+		}
+		result = r
 	case "switch":
 		r := &dialogItemSwitch{
 			parent:  parent,
@@ -328,6 +342,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			}
 			if len(items) > 0 {
 				result = &dialogItemGroup{
+					parent:     parent,
 					whenFn:     item.whenFunc(parent.core, rt),
 					name:       name,
 					label:      gLabel,
@@ -457,7 +472,7 @@ type dialogItem interface {
 	set(name string, value any) bool
 	get(name string) (any, bool)
 	getControl(name string) (any, bool)
-	when(data map[string]any) bool
+	when(data map[string]any, dlg *shortcutPromptDialog) bool
 	response(res map[string]any)
 	layout(gtx layout.Context, dlg *shortcutPromptDialog, response map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions
 	Name() string
@@ -465,14 +480,14 @@ type dialogItem interface {
 
 type dialogItemCommon struct {
 	parent *shortcutPromptDialog
-	whenFn func(data map[string]any) bool
+	whenFn func(data map[string]any, dlg *shortcutPromptDialog) bool
 	name   string
 	label  string
 }
 
-func (i dialogItemCommon) when(data map[string]any) bool {
+func (i dialogItemCommon) when(data map[string]any, dlg *shortcutPromptDialog) bool {
 	if i.whenFn != nil {
-		return i.whenFn(data)
+		return i.whenFn(data, dlg)
 	}
 	return true
 }
@@ -512,7 +527,7 @@ func (i dialogItemHeader) getControl(_ string) (any, bool) {
 	return nil, false
 }
 
-func (i dialogItemHeader) when(_ map[string]any) bool {
+func (i dialogItemHeader) when(_ map[string]any, _ *shortcutPromptDialog) bool {
 	return true
 }
 
@@ -766,12 +781,14 @@ func (i *dialogItemText) layout(gtx layout.Context, _ *shortcutPromptDialog, _ m
 
 type dialogItemLabel struct {
 	dialogItemCommon
-	small  bool
-	bold   bool
-	italic bool
-	color  *color.NRGBA
-	indent bool
-	border bool
+	small     bool
+	bold      bool
+	italic    bool
+	color     *color.NRGBA
+	indent    bool
+	border    bool
+	alignment string
+	padding   dlgItemPadding
 }
 
 func (i *dialogItemLabel) getControl(name string) (any, bool) {
@@ -822,37 +839,50 @@ func (i *dialogItemLabel) response(_ map[string]any) {
 
 func (i *dialogItemLabel) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
 	lbl := material.Label(theme, theme.TextSize, i.label)
+	lbl.MaxLines = 1
 	if i.small {
 		lbl.TextSize = (theme.TextSize * 4) / 5
 	}
 	if i.italic {
 		lbl.Font.Style = font.Italic
 	}
+	switch strings.ToLower(i.alignment) {
+	case "center", "middle":
+		lbl.Alignment = text.Middle
+	case "left", "start":
+		lbl.Alignment = text.Start
+	case "right", "end":
+		lbl.Alignment = text.End
+	}
 	if i.bold {
 		lbl.Font.Weight = font.Bold
 	}
-	clr := color.NRGBA{A: 255}
+	clr := theme.Fg
 	if i.color != nil {
 		lbl.Color = *i.color
 		clr = *i.color
+	}
+	w := lbl.Layout
+	if i.padding.nonZero() {
+		w = inset(i.padding.top, i.padding.bottom, i.padding.left, i.padding.right, lbl.Layout)
 	}
 	switch {
 	case i.indent && i.border:
 		return flexHorizontal(10,
 			rigidLabel("", text.End, font.Bold, labelWidth),
 			rigid(func(gtx layout.Context) layout.Dimensions {
-				return widget.Border{Color: clr, CornerRadius: 3, Width: 1}.Layout(gtx, lbl.Layout)
+				return widget.Border{Color: clr, CornerRadius: 3, Width: 1}.Layout(gtx, w)
 			}),
 		)(gtx)
 	case i.indent:
 		return flexHorizontal(10,
 			rigidLabel("", text.End, font.Bold, labelWidth),
-			rigid(lbl.Layout),
+			rigid(w),
 		)(gtx)
 	case i.border:
-		return widget.Border{Color: clr, CornerRadius: 3, Width: 1}.Layout(gtx, lbl.Layout)
+		return widget.Border{Color: clr, CornerRadius: 3, Width: 1}.Layout(gtx, w)
 	default:
-		return lbl.Layout(gtx)
+		return w(gtx)
 	}
 }
 
@@ -2151,6 +2181,40 @@ func (i *dialogItemGroup) getControl(name string) (any, bool) {
 	return nil, false
 }
 
+func (i *dialogItemGroup) Items(args ...any) []dialogItem {
+	if len(args) > 0 {
+		items := make([]jsItemDecoder, 0, len(args))
+		for _, a := range args {
+			switch arg := a.(type) {
+			case nil:
+			case []any:
+				for _, a2 := range arg {
+					if a3, ok := a2.(map[string]any); ok {
+						items = append(items, a3)
+					}
+				}
+			case map[string]any:
+				items = append(items, arg)
+			}
+		}
+		i.items = make([]dialogItem, 0, len(items))
+		i.labels = make([]string, 0, len(items))
+		for _, item := range items {
+			if typStr, ok := item.isString("type"); ok {
+				lbl := item.string("label")
+				if ctrl, addLabel := buildPromptDialogItem(i.parent, i.parent.rt, typStr, lbl, item); ctrl != nil {
+					i.items = append(i.items, ctrl)
+					if addLabel {
+						i.labels = append(i.labels, lbl)
+					}
+				}
+			}
+		}
+		window.Invalidate()
+	}
+	return slices.Clone(i.items)
+}
+
 func (i *dialogItemGroup) setFocused(gtx layout.Context, name string) bool {
 	if name == i.name {
 		for _, item := range i.items {
@@ -2204,7 +2268,7 @@ func (i *dialogItemGroup) layout(gtx layout.Context, dlg *shortcutPromptDialog, 
 	subLabelWidth := measureMaxText(gtx, font.Bold, i.labels...)
 	for n := range len(i.items) {
 		item := i.items[n]
-		if item.when(response) && !dlg.isHidden(item) {
+		if item.when(response, dlg) && !dlg.isHidden(item) {
 			rows = append(rows, rigid(func(gtx layout.Context) layout.Dimensions {
 				return item.layout(gtx, dlg, response, txtDims, subLabelWidth)
 			}))
@@ -2676,7 +2740,7 @@ func (i *dialogItemTabbed) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 	showButtons := make([]layout.FlexChild, 0, len(i.buttons))
 	// work out which tabs are actually visible...
 	for n, t := range i.tabs {
-		if t.when(response) && !dlg.isHidden(t) {
+		if t.when(response, dlg) && !dlg.isHidden(t) {
 			visibleTabs = append(visibleTabs, n)
 			showButtons = append(showButtons, rigid(i.buttons[n].Layout))
 		}
@@ -2943,11 +3007,11 @@ func (j jsItemDecoder) jsFunc(name string) (func(goja.FunctionCall) goja.Value, 
 	return nil, false
 }
 
-func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]any) bool {
+func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]any, dlg *shortcutPromptDialog) bool {
 	if v, ok := j["when"]; ok {
 		switch vt := v.(type) {
 		case func(goja.FunctionCall) goja.Value:
-			return func(data map[string]any) (result bool) {
+			return func(data map[string]any, dlg *shortcutPromptDialog) (result bool) {
 				defer func() {
 					if r := recover(); r != nil {
 						result = false
@@ -2956,12 +3020,13 @@ func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]
 						}
 					}
 				}()
-				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{rt.ToValue(data)}})
+				wrapper := rt.ToValue(&PromptDialogWrapper{core: dlg.core, dlg: dlg})
+				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{rt.ToValue(data), wrapper}})
 				return val.ToBoolean()
 			}
 		case string:
 			if strings.HasPrefix(vt, "$") {
-				return func(_ map[string]any) bool {
+				return func(_ map[string]any, _ *shortcutPromptDialog) bool {
 					return c.shortcutConditionEvaluate(vt, nil)
 				}
 			}
@@ -2973,7 +3038,7 @@ func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]
 					nm = before
 				}
 				value := pts[1]
-				return func(data map[string]any) bool {
+				return func(data map[string]any, dlg *shortcutPromptDialog) bool {
 					b := false
 					if dv, vok := data[nm]; vok {
 						switch dvt := dv.(type) {
@@ -3002,6 +3067,10 @@ type dlgItemPadding struct {
 	top, left, bottom, right unit.Dp
 }
 
+func (p dlgItemPadding) nonZero() bool {
+	return p.top != 0 || p.left != 0 || p.bottom != 0 || p.right != 0
+}
+
 func (j jsItemDecoder) padding(def unit.Dp) (result dlgItemPadding) {
 	result.top, result.bottom, result.left, result.right = def, def, def, def
 	if rv, ok := j["padding"]; ok {
@@ -3024,6 +3093,47 @@ func (j jsItemDecoder) padding(def unit.Dp) (result dlgItemPadding) {
 			if i, err := strconv.Atoi(v); err == nil {
 				uniform = true
 				value = unit.Dp(i)
+			}
+		case map[string]any:
+			for k, mv := range v {
+				av := unit.Dp(0)
+				okv := true
+				switch avt := mv.(type) {
+				case int:
+					av = unit.Dp(avt)
+				case int64:
+					av = unit.Dp(avt)
+				case float64:
+					av = unit.Dp(avt)
+				case float32:
+					av = unit.Dp(avt)
+				case string:
+					okv = false
+					if i, err := strconv.Atoi(avt); err == nil {
+						okv = true
+						av = unit.Dp(i)
+					}
+				default:
+					okv = false
+				}
+				if okv {
+					switch strings.ToLower(k) {
+					case "top", "t":
+						result.top = av
+					case "left", "l":
+						result.left = av
+					case "bottom", "b":
+						result.bottom = av
+					case "right", "r":
+						result.right = av
+					case "tb":
+						result.top = av
+						result.bottom = av
+					case "lr":
+						result.left = av
+						result.right = av
+					}
+				}
 			}
 		case []any:
 			individual := func(idx int) unit.Dp {
