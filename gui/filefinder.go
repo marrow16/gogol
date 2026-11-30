@@ -1060,6 +1060,7 @@ func (e *dirEntry) buildPreviewImg() (layout.Widget, [][2]string, image.Image, e
 				e.previewFwd = controls.NewIconButton(icons.SkipForward, (theme.TextSize/2)*3)
 				e.previewRev = controls.NewIconButton(icons.SkipBackward, (theme.TextSize/2)*3)
 				e.previewGifFrameSlider = controls.NewSlider(theme, layout.Horizontal, 0).Square().Focusable(false)
+				e.previewGifFrameSlider.LockSteps(len(g.Image) - 1)
 				e.previewExtraClickables = []previewExtraClickable{
 					{e.previewPlay.Clicked, func(e *dirEntry, gtx layout.Context) {
 						e.playPreview()
@@ -1100,11 +1101,15 @@ func (e *dirEntry) buildPreviewImg() (layout.Widget, [][2]string, image.Image, e
 				rigid(e.previewRev.Layout),
 				conditionalRigid(e.previewPlaying, e.previewStop.Layout, e.previewPlay.Layout),
 				rigid(e.previewFwd.Layout),
-				//rigid(inset(4, 0, 0, 0, label(" Frame: "+strconv.Itoa(e.previewGifFrame+1)))),
 				rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					ht := gtx.Sp((theme.TextSize / 3) * 5)
 					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
+					markers := len(e.previewGif.Image) - 1
+					if gtx.Constraints.Max.X/markers < 8 {
+						markers = 0
+					}
+					e.previewGifFrameSlider.Markers(markers, 0)
 					return verticalCenter(e.previewGifFrameSlider.Layout)(gtx)
 				}),
 			))(gtx)
@@ -1469,7 +1474,7 @@ func (e *dirEntry) playPreview() {
 	if e.previewGif.LoopCount == -1 {
 		e.previewGifFrame = 0
 	}
-	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(len(e.previewGif.Image)))
+	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(max(len(e.previewGif.Image)-1, 1)))
 	e.previewMutex.Unlock()
 	e.schedulePreviewFrame()
 }
@@ -1488,7 +1493,7 @@ func (e *dirEntry) schedulePreviewFrame() {
 			return
 		}
 		e.previewGifFrame = (e.previewGifFrame + 1) % len(e.previewGif.Image)
-		e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(len(e.previewGif.Image)))
+		e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(max(len(e.previewGif.Image)-1, 1)))
 		e.previewImage = e.previewGif.Image[e.previewGifFrame]
 		e.previewMutex.Unlock()
 		window.Invalidate()
@@ -1528,8 +1533,9 @@ func (e *dirEntry) nextPreviewFrame() {
 	if e.previewTimer != nil {
 		e.previewTimer.Stop()
 	}
-	e.previewGifFrame = (e.previewGifFrame + 1) % len(e.previewGif.Image)
-	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(len(e.previewGif.Image)))
+	frames := len(e.previewGif.Image)
+	e.previewGifFrame = (e.previewGifFrame + 1) % frames
+	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(max(frames-1, 1)))
 	e.previewImage = e.previewGif.Image[e.previewGifFrame]
 }
 
@@ -1545,7 +1551,7 @@ func (e *dirEntry) previousPreviewFrame() {
 	} else {
 		e.previewGifFrame = len(e.previewGif.Image) - 1
 	}
-	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(len(e.previewGif.Image)))
+	e.previewGifFrameSlider.SetValue(float32(e.previewGifFrame) / float32(max(len(e.previewGif.Image)-1, 1)))
 	e.previewImage = e.previewGif.Image[e.previewGifFrame]
 }
 

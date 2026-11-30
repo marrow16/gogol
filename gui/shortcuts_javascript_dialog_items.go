@@ -303,13 +303,18 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		initial := min(max(item.float("initial", 0), 0), 1)
 		r := &dialogItemSlider{
-			parent:  parent,
-			whenFn:  item.whenFunc(parent.core, rt),
-			name:    name,
-			label:   lbl,
-			control: controls.NewSlider(theme, axis, initial),
-			width:   max(item.float("width", 16), 6),
-			height:  unit.Dp(max(item.integer("height", 0), 32)),
+			parent: parent,
+			whenFn: item.whenFunc(parent.core, rt),
+			name:   name,
+			label:  lbl,
+			control: controls.NewSlider(theme, axis, initial).Markers(
+				item.integer("markersMinor", 0),
+				item.integer("markersMajor", 0),
+			).TrackSize(item.integer("trackSize", 2)).
+				ThumbSize(unit.Dp(item.integer("thumbSize", 0))).
+				LockSteps(item.integer("lockSteps", 0)),
+			width:  item.float("width", 0),
+			height: item.float("height", 0),
 		}
 		if item.bool("square", false) {
 			r.control.Square()
@@ -1969,7 +1974,7 @@ type dialogItemSlider struct {
 	dialogItemCommon
 	control *controls.Slider
 	width   float32
-	height  unit.Dp
+	height  float32
 }
 
 func (i *dialogItemSlider) getControl(name string) (any, bool) {
@@ -2038,15 +2043,33 @@ func (i *dialogItemSlider) response(res map[string]any) {
 func (i *dialogItemSlider) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions {
 	var wd int
 	var ht int
-	if i.control.Axis == layout.Horizontal {
-		if i.width > 0 {
-			wd = int(float32(txtDims.X) * i.width)
-		} else {
-			wd = txtDims.X * 8
-		}
-	} else {
-		ht = gtx.Dp(i.height)
+	switch {
+	case i.width > 0:
+		wd = int(float32(txtDims.X) * i.width)
+	case i.control.Axis == layout.Horizontal:
+		wd = int(float32(txtDims.X) * 8)
+	default:
+		wd = int(float32(txtDims.X) * 2)
 	}
+	switch {
+	case i.height > 0:
+		ht = int(float32(txtDims.X) * i.height)
+	case i.control.Axis == layout.Vertical:
+		ht = gtx.Dp(100)
+	default:
+		ht = txtDims.X
+	}
+	/*
+		if i.control.Axis == layout.Horizontal {
+			if i.width > 0 {
+				wd = int(float32(txtDims.X) * i.width)
+			} else {
+				wd = txtDims.X * 8
+			}
+		} else {
+			ht = gtx.Dp(i.height)
+		}
+	*/
 	if i.control.Update(gtx) && i.name != "" && i.parent.onChangeCallback != nil {
 		i.parent.jsCall(i.parent.onChangeCallback, map[string]any{
 			"name":  i.name,
@@ -2057,22 +2080,30 @@ func (i *dialogItemSlider) layout(gtx layout.Context, _ *shortcutPromptDialog, _
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
 			rigid(func(gtx layout.Context) layout.Dimensions {
-				if i.control.Axis == layout.Horizontal {
-					gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
-					ht = measureText(gtx, "Xy").Size.Y
+				/*
+					if i.control.Axis == layout.Horizontal {
+						gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
+						ht = measureText(gtx, "Xy").Size.Y
+						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
+						return verticalCenter(i.control.Layout)(gtx)
+					}
 					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
-					return verticalCenter(i.control.Layout)(gtx)
-				}
+				*/
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
 				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
 				return i.control.Layout(gtx)
 			}),
 		)(gtx)
 	}
-	if i.control.Axis == layout.Horizontal {
-		gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
-	} else {
-		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
-	}
+	/*
+		if i.control.Axis == layout.Horizontal {
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
+		} else {
+			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
+		}
+	*/
+	gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
 	return i.control.Layout(gtx)
 }
 
