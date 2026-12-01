@@ -13,6 +13,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"time"
 )
 
 func newShortcutPromptDialog(c *Core, rt *goja.Runtime, prompt string, def []any) (*shortcutPromptDialog, error) {
@@ -117,6 +118,7 @@ type shortcutPromptDialog struct {
 	rt               *goja.Runtime
 	onChangeCallback func(goja.FunctionCall) goja.Value
 	reply            chan map[string]any
+	showing          bool
 	prompt           string
 	btnOk            *controls.Button
 	onOkClick        func(goja.FunctionCall) goja.Value
@@ -127,6 +129,9 @@ type shortcutPromptDialog struct {
 	hidden           map[string]bool
 	setValues        map[string]any
 	focused          string
+	onTimerCallback  func(goja.FunctionCall) goja.Value
+	onTimerDuration  time.Duration
+	onTimer          *time.Timer
 	mutex            sync.RWMutex
 }
 
@@ -139,15 +144,29 @@ func (p *shortcutPromptDialog) copySetValues() map[string]any {
 }
 
 func (p *shortcutPromptDialog) wait() map[string]any {
+	p.showing = true
+	p.scheduleTimer()
 	for {
 		select {
 		case reply, ok := <-p.reply:
+			p.showing = false
 			p.core.shortcutPromptDialog = nil
 			if ok {
 				return reply
 			}
 			return nil
 		}
+	}
+}
+
+func (p *shortcutPromptDialog) scheduleTimer() {
+	if p.onTimerCallback != nil && p.core.shortcutPromptDialog == p && p.showing {
+		p.onTimer = time.AfterFunc(p.onTimerDuration, func() {
+			if p.onTimerCallback != nil && p.core.shortcutPromptDialog == p && p.showing {
+				p.jsCall(p.onTimerCallback, map[string]any{})
+				p.scheduleTimer()
+			}
+		})
 	}
 }
 
@@ -408,9 +427,40 @@ func (w *PromptDialogWrapper) OnChange(args ...any) *PromptDialogWrapper {
 	return w
 }
 
+func (w *PromptDialogWrapper) OnTimer(args ...any) *PromptDialogWrapper {
+	if len(args) > 0 {
+		w.dlg.mutex.Lock()
+		ok := false
+		switch vt := args[0].(type) {
+		case int:
+			if vt > 0 {
+				w.dlg.onTimerDuration = time.Duration(vt) * time.Millisecond
+				ok = true
+			}
+		case int64:
+			if vt > 0 {
+				w.dlg.onTimerDuration = time.Duration(vt) * time.Millisecond
+				ok = true
+			}
+		}
+		if ok {
+			w.dlg.onTimerCallback, ok = args[1].(func(goja.FunctionCall) goja.Value)
+		}
+		if !ok && w.dlg.onTimer != nil {
+			w.dlg.onTimer.Stop()
+			w.dlg.onTimer = nil
+		}
+		w.dlg.mutex.Unlock()
+		if ok && w.dlg.showing {
+			w.dlg.scheduleTimer()
+		}
+	}
+	return w
+}
+
 func (w *PromptDialogWrapper) Activate() any {
 	if !w.core.javascriptPromptsActive() {
-		if !core.shortcutRunning {
+		if !w.core.shortcutRunning {
 			w.dlg.rt.Interrupt(nil)
 			return nil
 		}

@@ -182,6 +182,62 @@ func (p Pattern) Hash() [32]byte {
 	return sha256.Sum256(data)
 }
 
+func (p Pattern) Clone() Pattern {
+	return Pattern{
+		Name:        p.Name,
+		Width:       p.Width,
+		Height:      p.Height,
+		Cells:       append([]bool(nil), p.Cells...),
+		Origination: p.Origination,
+		Coordinates: p.Coordinates,
+		Rule:        p.Rule,
+	}
+}
+
+func (p Pattern) DrawPattern(other Pattern, row, col int) Pattern {
+	if len(p.Cells) == 0 || len(other.Cells) == 0 {
+		return p
+	}
+	result := p.Clone()
+	for r := range other.Height {
+		dstRow := row + r
+		if dstRow < 0 || dstRow >= p.Height {
+			continue
+		}
+		for c := range other.Width {
+			dstCol := col + c
+			if dstCol < 0 || dstCol >= p.Width {
+				continue
+			}
+			result.Cells[dstRow*p.Width+dstCol] = other.Cells[r*other.Width+c]
+		}
+	}
+	return result
+}
+
+func (p Pattern) DrawPatternInterlaced(other Pattern, row, col int) Pattern {
+	if len(p.Cells) == 0 || len(other.Cells) == 0 {
+		return p
+	}
+	result := p.Clone()
+	for r := range other.Height {
+		dstRow := row + r
+		if dstRow < 0 || dstRow >= p.Height {
+			continue
+		}
+		for c := range other.Width {
+			dstCol := col + c
+			if dstCol < 0 || dstCol >= p.Width {
+				continue
+			}
+			if other.Cells[r*other.Width+c] {
+				result.Cells[dstRow*p.Width+dstCol] = true
+			}
+		}
+	}
+	return result
+}
+
 // AllHashes returns all unique hashes under reflection and rotation
 // for the pattern, up to a maximum of 8
 //
