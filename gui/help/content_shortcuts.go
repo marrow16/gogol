@@ -621,11 +621,13 @@ var contentShortCutsJsRef = content{
 				"\nReturns: ", code(`bool`), " - whether the rule is a collected rule",
 			}},
 			{{codeCopyable(`run()`)}, {"Runs simulation on the current grid.", "\nReturns: none (", code(`undefined`), ")"}},
+			{{codeCopyable(`running()`)}, {"Returns whether the simulation is running.", "\nReturns: ", code(`bool`)}},
 			{{codeCopyable(`runRecipe([string|object])`)}, {
 				"Runs a ", GridRecipes.link("grid recipe"), " on the grid. Where the recipe arg is:",
 				hanging{indent: 10, prefix: content{code("string")}, content: content{" - is the filename for the recipe"}},
 				hanging{indent: 10, prefix: content{code("object")}, content: content{" - is the definition of the recipe ", italic("(see "), GridRecipesReference.linkItalic("reference"), italic(")")}},
-				"Returns: ", code(`bool`), " - whether the recipe was successfully run (check )", code(`[user]/Documents/GoGoL/errors.log`), " if unsuccessful).",
+				"Returns: ", code(`bool`), " - whether the recipe was successfully run",
+				italic("\n(check "), code(`[user]/Documents/GoGoL/errors.log`), italic(" if unsuccessful)."),
 			}},
 			{{codeCopyable(`savePatternImage(Pattern[,string[,object]])`)}, {
 				"Saves the pattern as an image (.png).",

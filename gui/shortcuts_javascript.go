@@ -770,6 +770,9 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, bool) (any
 		c.start()
 		return nil, nil
 	},
+	"running": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ bool) (any, error) {
+		return c.running, nil
+	},
 	"stop": func(c *Core, _ *goja.Runtime, args []goja.Value, _ bool) (any, error) {
 		c.stop()
 		return nil, nil
@@ -1022,6 +1025,11 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, bool) (any
 		if len(args) > 0 {
 			p := args[0].Export()
 			if pattern, ok := p.(patterns.Pattern); ok {
+				cs := c.settings.CellSize
+				b := c.settings.CellBorders
+				ac := c.settings.CellAliveColor
+				dc := c.settings.CellDeadColor
+				bc := c.settings.CellBorderColor
 				var filename string
 				var metadata [][2]string
 				if len(args) > 1 {
@@ -1038,6 +1046,23 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, bool) (any
 								return strings.Compare(a[0], b[0])
 							})
 						}
+						if len(args) > 3 {
+							ov := args[3].Export()
+							if mv, ok := ov.(map[string]any); ok {
+								ops := jsItemDecoder(mv)
+								cs = max(ops.integer("cellSize", cs), 1)
+								b = ops.bool("borders", b)
+								if c := ops.color("aliveColor"); c != nil {
+									ac = *c
+								}
+								if c := ops.color("deadColor"); c != nil {
+									dc = *c
+								}
+								if c := ops.color("borderColor"); c != nil {
+									bc = *c
+								}
+							}
+						}
 					}
 				} else {
 					filename = c.nowFilename("Pattern", ".png")
@@ -1048,11 +1073,11 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, bool) (any
 						_ = f.Close()
 					}()
 					img := imaging.PatternImagePaletted(pattern, imaging.Config{
-						CellSize:    c.settings.CellSize,
-						Borders:     c.settings.CellBorders,
-						AliveColor:  c.settings.CellAliveColor,
-						DeadColor:   c.settings.CellDeadColor,
-						BorderColor: c.settings.CellBorderColor,
+						CellSize:    cs,
+						Borders:     b,
+						AliveColor:  ac,
+						DeadColor:   dc,
+						BorderColor: bc,
 					})
 					err = imaging.PngEncode(f, img, metadata)
 				}

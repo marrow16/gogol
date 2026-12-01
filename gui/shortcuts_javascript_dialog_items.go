@@ -85,6 +85,9 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			border:    item.bool("border", false),
 			alignment: item.string("alignment"),
 			padding:   item.padding(0),
+			multiLine: item.bool("multiLine", false),
+			width:     item.float("width", 0),
+			height:    item.float("height", 0),
 		}
 	case "link":
 		addLabel = false
@@ -287,7 +290,8 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				Progress:   initF,
 				Reversed:   item.bool("reversed", false),
 			},
-			width: max(item.float("width", 16), 6),
+			width:      max(item.float("width", 16), 6),
+			lineHeight: item.float("lineHeight", 0),
 		}
 		if clr := item.color("color"); clr != nil {
 			r.control.Color = *clr
@@ -794,6 +798,9 @@ type dialogItemLabel struct {
 	border    bool
 	alignment string
 	padding   dlgItemPadding
+	multiLine bool
+	width     float32
+	height    float32
 }
 
 func (i *dialogItemLabel) getControl(name string) (any, bool) {
@@ -842,9 +849,20 @@ func (i *dialogItemLabel) response(_ map[string]any) {
 	// nothing to set
 }
 
-func (i *dialogItemLabel) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemLabel) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions {
 	lbl := material.Label(theme, theme.TextSize, i.label)
-	lbl.MaxLines = 1
+	var wd int
+	var ht int
+	if !i.multiLine {
+		lbl.MaxLines = 1
+	} else {
+		if i.width > 0 {
+			wd = int(float32(txtDims.X) * i.width)
+		}
+		if i.height > 0 {
+			ht = int(float32(txtDims.Y) * i.height)
+		}
+	}
 	if i.small {
 		lbl.TextSize = (theme.TextSize * 4) / 5
 	}
@@ -869,7 +887,25 @@ func (i *dialogItemLabel) layout(gtx layout.Context, _ *shortcutPromptDialog, _ 
 	}
 	w := lbl.Layout
 	if i.padding.nonZero() {
-		w = inset(i.padding.top, i.padding.bottom, i.padding.left, i.padding.right, lbl.Layout)
+		w = inset(i.padding.top, i.padding.bottom, i.padding.left, i.padding.right, func(gtx layout.Context) layout.Dimensions {
+			if wd > 0 {
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
+			}
+			if ht > 0 {
+				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
+			}
+			return lbl.Layout(gtx)
+		})
+	} else if i.multiLine && (wd > 0 || ht > 0) {
+		w = func(gtx layout.Context) layout.Dimensions {
+			if wd > 0 {
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
+			}
+			if ht > 0 {
+				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
+			}
+			return lbl.Layout(gtx)
+		}
 	}
 	switch {
 	case i.indent && i.border:
@@ -1887,8 +1923,9 @@ func (i *dialogItemColor) layout(gtx layout.Context, _ *shortcutPromptDialog, _ 
 
 type dialogItemProgress struct {
 	dialogItemCommon
-	control controls.ProgressBar
-	width   float32
+	control    controls.ProgressBar
+	width      float32
+	lineHeight float32
 }
 
 func (i *dialogItemProgress) getControl(name string) (any, bool) {
@@ -1956,6 +1993,14 @@ func (i *dialogItemProgress) layout(gtx layout.Context, _ *shortcutPromptDialog,
 		wd = int(float32(txtDims.X) * i.width)
 	} else {
 		wd = txtDims.X * 8
+	}
+	if i.lineHeight > 0 {
+		ht := float32(txtDims.Y) * i.lineHeight
+		dp := unit.Dp(float32(ht) / gtx.Metric.PxPerDp)
+		i.control.Height = dp
+		if i.control.Radius != 0 {
+			i.control.Radius = dp / 2
+		}
 	}
 	if len(i.label) > 0 {
 		return flexHorizontal(10,
