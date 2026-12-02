@@ -656,10 +656,11 @@ var contentShortCutsJsRef = content{
 	"Notes:",
 	hanging{indent: 10, prefix: "• ", content: content{
 		"By default, no exceptions are raised by functions - any errors or invalid args are logged to ", code(`[user]/Documents/GoGoL/errors.log`),
-		"\n", italic("Note: To override this default behavior and make errors raise exceptions - use "), code("exceptions = true;"),
+		"\n", italic("To override this default behavior and make errors raise exceptions - use "), code("exceptions = true;"),
 	}},
 	hanging{indent: 10, prefix: "• ", content: content{"Most arg values are coerced - for example: ", code(`sleep("10");`), " is equivalent to ", code(`sleep(10);`)}},
 	hanging{indent: 10, prefix: "• ", content: content{"Shortcuts executing javascript can still be interrupted by press key ", keys{"Esc"}, " - but the interruption only occurs at the next function call."}},
+	hanging{indent: 10, prefix: "• ", content: content{"All filename args are either an absolute path - or taken as a relative path from currently executing ", code(`.js`), " file."}},
 	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("console")}, content: content{
 		"A limited ", code(`console`), " object is also made available - providing the following methods:",
 		table{
@@ -746,7 +747,7 @@ var contentShortCutsJsRef = content{
 			},
 		},
 		"Notes:",
-		hanging{indent: 20, prefix: "• ", content: content{"all ", code(`path:string`), " args are either an absolute path - or taken as a relative path from ", code(`[user]/Documents/GoGoL/`)}},
+		hanging{indent: 20, prefix: "• ", content: content{"all ", code(`path:string`), " args are either an absolute path - or taken as a relative path from currently executing ", code(`.js`), " file."}},
 		hanging{indent: 20, prefix: "• ", content: content{boldItalic("CAUTION"), italic(" access to the filesystem is unrestricted - write files with care!")}},
 	}},
 	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("require")}, content: content{
