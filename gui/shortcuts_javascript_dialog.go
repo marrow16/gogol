@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func newShortcutPromptDialog(c *Core, rt *goja.Runtime, prompt string, def []any) (*shortcutPromptDialog, error) {
+func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt string, def []any) (*shortcutPromptDialog, error) {
 	if c.javascriptPromptsActive() {
 		return nil, errors.New("prompt already active")
 	}
@@ -116,6 +116,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, prompt string, def []any
 type shortcutPromptDialog struct {
 	core             *Core
 	rt               *goja.Runtime
+	basePath         jsPath
 	onChangeCallback func(goja.FunctionCall) goja.Value
 	reply            chan map[string]any
 	showing          bool

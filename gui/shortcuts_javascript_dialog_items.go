@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -14,8 +15,11 @@ import (
 	"gioui.org/widget/material"
 	"github.com/dop251/goja"
 	"github.com/marrow16/gogol/gui/controls"
+	"github.com/marrow16/gogol/gui/icons"
 	"image"
 	"image/color"
+	"image/png"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -206,6 +210,40 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			r.button = controls.NewButton(theme, bLabel)
 		}
 		result = r
+	case "iconbutton":
+		addLabel = false
+		if ri, ok := item["image"]; ok {
+			var img image.Image
+			switch it := ri.(type) {
+			case string:
+				if ic, ok := icons.Names[it]; ok {
+					img = ic
+				} else if filename, err := parent.basePath.resolve(it, false); err == nil {
+					if f, err := os.Open(filename); err == nil {
+						defer func() {
+							_ = f.Close()
+						}()
+						if p, err := png.Decode(f); err == nil {
+							img = p
+						}
+					}
+				}
+			case *jsImage:
+				img = it.image()
+			}
+			if img != nil {
+				r := &dialogItemIconButton{
+					parent: parent,
+					whenFn: item.whenFunc(parent.core, rt),
+					name:   name,
+					button: controls.NewIconButton(img, 20).Focusable(item.bool("focusable", true)),
+					width:  unit.Dp(item.integer("width", 0)),
+					height: unit.Dp(item.integer("height", 0)),
+				}
+				r.onClick, _ = item.jsFunc("onClick")
+				result = r
+			}
+		}
 	case "file":
 		input := controls.NewInput(theme, nil, 0, func(s string) {
 			parent.changed(name, s)
@@ -469,6 +507,37 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 					tabs:     tabs,
 				}
 				result = r
+			}
+		}
+	case "image":
+		addLabel = false
+		if ri, ok := item["image"]; ok {
+			var img image.Image
+			switch it := ri.(type) {
+			case string:
+				if filename, err := parent.basePath.resolve(it, false); err == nil {
+					if f, err := os.Open(filename); err == nil {
+						defer func() {
+							_ = f.Close()
+						}()
+						if p, err := png.Decode(f); err == nil {
+							img = p
+						}
+					}
+				}
+			case *jsImage:
+				img = it.image()
+			}
+			if img != nil {
+				result = &dialogItemImage{
+					parent: parent,
+					whenFn: item.whenFunc(parent.core, rt),
+					name:   name,
+					image:  img,
+					width:  unit.Dp(item.integer("width", 0)),
+					height: unit.Dp(item.integer("height", 0)),
+					dpi:    item.bool("dpi", false),
+				}
 			}
 		}
 	}
@@ -1742,6 +1811,7 @@ func (i *dialogItemButton) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 			if dlg.jsCall(i.onClick, response) {
 				dlg.submit(response, i.label)
 			}
+			gtx.Execute(op.InvalidateCmd{})
 		}
 		return flexHorizontal(0, rigid(i.button.Layout))(gtx)
 	}
@@ -1749,8 +1819,80 @@ func (i *dialogItemButton) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 		if dlg.jsCall(i.onClick, response) {
 			dlg.submit(response, i.label)
 		}
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	return flexHorizontal(0, rigid(i.flatButton.Layout))(gtx)
+}
+
+type dialogItemIconButton struct {
+	dialogItemCommon
+	onClick func(goja.FunctionCall) goja.Value
+	button  *controls.IconButton
+	width   unit.Dp
+	height  unit.Dp
+}
+
+func (i *dialogItemIconButton) setFocused(gtx layout.Context, name string) bool {
+	if name == i.name {
+		i.button.SetFocused(gtx)
+		return true
+	}
+	return false
+}
+
+func (i *dialogItemIconButton) getName() (string, bool) {
+	return i.name, true
+}
+
+func (i *dialogItemIconButton) set(name string, value any) bool {
+	if name == i.name {
+		switch vt := value.(type) {
+		case nil:
+			// do nothing
+		case *jsImage:
+			i.button.SetImage(vt.image())
+		}
+		return true
+	}
+	return false
+}
+
+func (i *dialogItemIconButton) get(name string) (any, bool) {
+	if name == i.name {
+		return nil, true
+	}
+	return nil, false
+}
+
+func (i *dialogItemIconButton) getControl(name string) (any, bool) {
+	return i, name == i.name
+}
+
+func (i *dialogItemIconButton) response(res map[string]any) {
+	// do nothing
+}
+
+func (i *dialogItemIconButton) layout(gtx layout.Context, dlg *shortcutPromptDialog, response map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions {
+	if i.button.Clicked(gtx) && i.onClick != nil {
+		if dlg.jsCall(i.onClick, response) {
+			dlg.submit(response, i.label)
+		}
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	if i.width > 0 || i.height > 0 {
+		size := image.Point{
+			X: gtx.Sp(20),
+			Y: gtx.Sp(20),
+		}
+		if i.width > 0 {
+			size.X = gtx.Dp(i.width)
+		}
+		if i.height > 0 {
+			size.Y = gtx.Dp(i.height)
+		}
+		i.button.AbsSize(size)
+	}
+	return flexHorizontal(0, rigid(i.button.Layout))(gtx)
 }
 
 type dialogItemFile struct {
@@ -2930,6 +3072,80 @@ func (i *dialogItemTabbed) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 	)(gtx)
 }
 
+type dialogItemImage struct {
+	dialogItemCommon
+	image  image.Image
+	width  unit.Dp
+	height unit.Dp
+	dpi    bool
+}
+
+func (i *dialogItemImage) setFocused(gtx layout.Context, name string) bool {
+	return i.name == name
+}
+
+func (i *dialogItemImage) getName() (string, bool) {
+	return i.name, true
+}
+
+func (i *dialogItemImage) set(name string, value any) bool {
+	if name == i.name {
+		if img, ok := value.(*jsImage); ok {
+			i.image = img.image()
+		}
+		return true
+	}
+	return false
+}
+
+func (i *dialogItemImage) get(name string) (any, bool) {
+	if name == i.name {
+		return nil, true
+	}
+	return nil, false
+}
+
+func (i *dialogItemImage) Image() image.Image {
+	return i.image
+}
+
+func (i *dialogItemImage) getControl(name string) (any, bool) {
+	return i, name == i.name
+}
+
+func (i *dialogItemImage) response(_ map[string]any) {
+	// nothing to set
+}
+
+func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, txtDims image.Point, _ int) layout.Dimensions {
+	r := i.image.Bounds()
+	size := image.Point{X: r.Dx(), Y: r.Dy()}
+	if i.dpi {
+		size.X, size.Y = gtx.Dp(unit.Dp(size.X)), gtx.Dp(unit.Dp(size.Y))
+	}
+	if i.width > 0 {
+		size.X = gtx.Dp(i.width)
+	}
+	if i.height > 0 {
+		size.Y = gtx.Dp(i.height)
+	}
+	if size.X != r.Dx() || size.Y != r.Dy() {
+		defer op.Affine(
+			f32.Affine2D{}.Scale(
+				f32.Point{X: 0, Y: 0},
+				f32.Point{X: float32(size.X) / float32(r.Dx()), Y: float32(size.Y) / float32(r.Dy())}),
+		).Push(gtx.Ops).Pop()
+		paint.NewImageOp(i.image).Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		return layout.Dimensions{Size: size}
+	}
+	stack := clip.Rect{Max: size}.Push(gtx.Ops)
+	defer stack.Pop()
+	paint.NewImageOp(i.image).Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+	return layout.Dimensions{Size: size}
+}
+
 type jsItemDecoder map[string]any
 
 func (j jsItemDecoder) string(name string) string {
@@ -3048,9 +3264,14 @@ func (j jsItemDecoder) arrayString(name string) ([]string, bool) {
 }
 
 func (j jsItemDecoder) color(name string) *color.NRGBA {
-	if s, ok := j.isString(name); ok {
-		if c, ok := parseColor(s); ok {
-			return &c
+	if rv, ok := j[name]; ok {
+		switch v := rv.(type) {
+		case string:
+			if c, ok := parseColor(v); ok {
+				return &c
+			}
+		case *jsColor:
+			return &v.c
 		}
 	}
 	return nil

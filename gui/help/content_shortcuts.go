@@ -661,125 +661,10 @@ var contentShortCutsJsRef = content{
 	hanging{indent: 10, prefix: "• ", content: content{"Most arg values are coerced - for example: ", code(`sleep("10");`), " is equivalent to ", code(`sleep(10);`)}},
 	hanging{indent: 10, prefix: "• ", content: content{"Shortcuts executing javascript can still be interrupted by press key ", keys{"Esc"}, " - but the interruption only occurs at the next function call."}},
 	hanging{indent: 10, prefix: "• ", content: content{"All filename args are either an absolute path - or taken as a relative path from currently executing ", code(`.js`), " file."}},
-	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("console")}, content: content{
-		"A limited ", code(`console`), " object is also made available - providing the following methods:",
-		table{
-			borders:    true,
-			padding:    4,
-			spaceAfter: 4,
-			columns: []tableColumn{
-				{
-					width:  50,
-					header: "Method",
-				},
-				{
-					header: "Description",
-				},
-			},
-			rows: []tableRow{
-				{{codeCopyable(`console.log(...vals:any)`)}, {"Logs the ", italic(`vals`), " to ", code(`[user]/Documents/GoGoL/output.log`), "\nReturns: none (", code(`undefined`), ")"}},
-				{{codeCopyable(`console.error(...vals:any)`)}, {"Logs the ", italic(`vals`), " as an error to ", code(`[user]/Documents/GoGoL/errors.log`), "\nReturns: none (", code(`undefined`), ")"}},
-				{{codeCopyable(`console.warn(...vals:any)`)}, {"Logs the ", italic(`vals`), " as a warning to ", code(`[user]/Documents/GoGoL/errors.log`), "\nReturns: none (", code(`undefined`), ")"}},
-			},
-		},
-	}},
-	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("files")}, content: content{
-		"The ", code(`files`), " object provides rudimentary file system access:",
-		table{
-			borders:    true,
-			padding:    4,
-			spaceAfter: 4,
-			columns: []tableColumn{
-				{
-					width:  50,
-					header: "Method",
-				},
-				{
-					header: "Description",
-				},
-			},
-			rows: []tableRow{
-				{{codeCopyable(`files.append(path:string, data:string)`)}, {
-					"Appends the string ", boldItalic("data"), " to the file specified by ", boldItalic("path"), ".",
-					"\nIf the file does not exist, it is created. All directories to the path are created.",
-					"\nReturns: ", code(`bool`), " - success (or ", code(`undefined`), " for error)",
-				}},
-				{{codeCopyable(`files.info(path:string)`)}, {
-					"Obtains info about a file/directory specified by ", boldItalic("path"), ".",
-					"\nReturns: ", code(`object`), "(or ", code(`undefined`), " if path does not exist)",
-					expandable{indent: 10, rightMargin: 10, border: true, title: "object properties", content: content{
-						hanging{indent: 10, gap: 8, prefix: content{code(".name:string")}, content: "the base file/directory name"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".path:string")}, content: "the parent path"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".size:int")}, content: "the file size"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".isDir:bool")}, content: "whether a directory"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".modTime:string")}, content: "datetime the file/directory was last modified"},
-					}},
-				}},
-				{{codeCopyable(`files.read(path:string)`)}, {
-					"Reads the contents of the file specified by ", boldItalic("path"), " as a string.",
-					"\nReturns: ", code(`string`), " - file contents (or ", code(`undefined`), " if path does not exist or error)",
-				}},
-				{{codeCopyable(`files.select(title:string[,dirs:bool[,exts:string...]])`)}, {
-					"Allows the user to select a filepath using ", FileFinder.link("file finder"), ".",
-					"\nReturns: ", code(`string`), " - selected filepath (or ", code(`undefined`), " if no file selected)",
-				}},
-				{{codeCopyable(`files.walk(path:string, cb:func [,bool])`)}, {
-					"Walks the directory specified by ", boldItalic("path"), ".",
-					"\nThe ", boldItalic("cb"), " arg is a callback function that receives an ", code(`object`), " arg as the directory entry information.",
-					expandable{spaceAfter: 4, indent: 10, rightMargin: 10, border: true, title: "object properties", content: content{
-						hanging{indent: 10, gap: 8, prefix: content{code(".name:string")}, content: "the base file/directory name"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".path:string")}, content: "the parent path"},
-						hanging{indent: 10, gap: 8, prefix: content{code(".isDir:bool")}, content: "whether the entry is a directory"},
-					}},
-					"The callback function can optionally return a ", code(`bool`), " where ", code(`true`), " indicates:",
-					hanging{indent: 10, prefix: "• ", content: "on a directory entry - that directory is not to be walked down."},
-					hanging{spaceAfter: 8, indent: 10, prefix: "• ", content: "on a file entry - the entire walk is ceased."},
-					"The third, optional, ", code(`bool`), " arg specifies whether directory entries should reported (default is ", code(`true`), ").",
-					" Specifying ", code(`false`), " means directory entries are not reported and not walked down.",
-					"\nReturns: none (", code(`undefined`), ")",
-				}},
-				{{codeCopyable(`files.write(path:string, data:string)`)}, {
-					"Writes the string ", boldItalic("data"), " to the file specified by ", boldItalic("path"), ".",
-					"\nIf the file does not exist, it is created. All directories to the path are created.",
-					"\nIf the file currently exists, it is truncated prior to write.",
-					"\nReturns: ", code(`bool`), " - success (or ", code(`undefined`), " for error)",
-				}},
-			},
-		},
-		"Notes:",
-		hanging{indent: 20, prefix: "• ", content: content{"all ", code(`path:string`), " args are either an absolute path - or taken as a relative path from currently executing ", code(`.js`), " file."}},
-		hanging{indent: 20, prefix: "• ", content: content{boldItalic("CAUTION"), italic(" access to the filesystem is unrestricted - write files with care!")}},
-	}},
-	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("require")}, content: content{
-		"The ", code(`require()`), " function is supported.",
-		"\nExample:",
-		indent{indent: 10, spaceAfter: 4, content: content{
-			italic("Shortcut javascript:"),
-			codeBlock{code: `const math = require('./mathUtil.js');
-console.log("REQUIRE TEST", math.add(10, 6));`},
-		}},
-		indent{indent: 10, spaceAfter: 8, content: content{
-			italic("File: "), code(`mathUtil.js`),
-			codeBlock{code: `function add(a, b) {
-	return a + b;
-}
-
-function subtract(a, b) {
-	return a - b;
-}
-
-function multiply(a, b) {
-	return a * b;
-}
-
-module.exports = {
-	add,
-	subtract,
-	multiply
-};`},
-		}},
-		italic("Note: Relative paths used in "), code(`require()`), italic(" are taken as relative to shortcut javascript file being executed."),
-	}},
+	consoleRef,
+	filesRef,
+	imagesRef,
+	requireRef,
 	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("Example - Save Animation")}, content: content{
 		"The following javascript demonstrates adding a UI dialog to save the ", Instrumentation.link("record instrument"), " animation - allowing the user to define the start frame, maximum frames, settings and optional metadata (which the standard UI does not support).",
 		expandable{border: true, indent: 4, rightMargin: 4, spaceAfter: 4, title: "screenshot", content: content{
@@ -815,6 +700,359 @@ if (heatMap() === "All") {
 }`},
 	}},
 }
+
+var consoleRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("console")}, content: content{
+	"A limited ", code(`console`), " object is also made available - providing the following methods:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`console.log(...vals:any)`)}, {"Logs the ", italic(`vals`), " to ", code(`[user]/Documents/GoGoL/output.log`), "\nReturns: none (", code(`undefined`), ")"}},
+			{{codeCopyable(`console.error(...vals:any)`)}, {"Logs the ", italic(`vals`), " as an error to ", code(`[user]/Documents/GoGoL/errors.log`), "\nReturns: none (", code(`undefined`), ")"}},
+			{{codeCopyable(`console.warn(...vals:any)`)}, {"Logs the ", italic(`vals`), " as a warning to ", code(`[user]/Documents/GoGoL/errors.log`), "\nReturns: none (", code(`undefined`), ")"}},
+		},
+	},
+}}
+
+var filesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("files")}, content: content{
+	"The ", code(`files`), " object provides rudimentary file system access:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`files.append(path:string, data:string)`)}, {
+				"Appends the string ", boldItalic("data"), " to the file specified by ", boldItalic("path"), ".",
+				"\nIf the file does not exist, it is created. All directories to the path are created.",
+				"\nReturns: ", code(`bool`), " - success (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`files.info(path:string)`)}, {
+				"Obtains info about a file/directory specified by ", boldItalic("path"), ".",
+				"\nReturns: ", code(`object`), "(or ", code(`undefined`), " if path does not exist)",
+				expandable{indent: 10, rightMargin: 10, border: true, title: "object properties", content: content{
+					hanging{indent: 10, gap: 8, prefix: content{code(".name:string")}, content: "the base file/directory name"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".path:string")}, content: "the parent path"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".size:int")}, content: "the file size"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".isDir:bool")}, content: "whether a directory"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".modTime:string")}, content: "datetime the file/directory was last modified"},
+				}},
+			}},
+			{{codeCopyable(`files.read(path:string)`)}, {
+				"Reads the contents of the file specified by ", boldItalic("path"), " as a string.",
+				"\nReturns: ", code(`string`), " - file contents (or ", code(`undefined`), " if path does not exist or error)",
+			}},
+			{{codeCopyable(`files.select(title:string[,dirs:bool[,exts:string...]])`)}, {
+				"Allows the user to select a filepath using ", FileFinder.link("file finder"), ".",
+				"\nReturns: ", code(`string`), " - selected filepath (or ", code(`undefined`), " if no file selected)",
+			}},
+			{{codeCopyable(`files.walk(path:string, cb:func [,bool])`)}, {
+				"Walks the directory specified by ", boldItalic("path"), ".",
+				"\nThe ", boldItalic("cb"), " arg is a callback function that receives an ", code(`object`), " arg as the directory entry information.",
+				expandable{spaceAfter: 4, indent: 10, rightMargin: 10, border: true, title: "object properties", content: content{
+					hanging{indent: 10, gap: 8, prefix: content{code(".name:string")}, content: "the base file/directory name"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".path:string")}, content: "the parent path"},
+					hanging{indent: 10, gap: 8, prefix: content{code(".isDir:bool")}, content: "whether the entry is a directory"},
+				}},
+				"The callback function can optionally return a ", code(`bool`), " where ", code(`true`), " indicates:",
+				hanging{indent: 10, prefix: "• ", content: "on a directory entry - that directory is not to be walked down."},
+				hanging{spaceAfter: 8, indent: 10, prefix: "• ", content: "on a file entry - the entire walk is ceased."},
+				"The third, optional, ", code(`bool`), " arg specifies whether directory entries should reported (default is ", code(`true`), ").",
+				" Specifying ", code(`false`), " means directory entries are not reported and not walked down.",
+				"\nReturns: none (", code(`undefined`), ")",
+			}},
+			{{codeCopyable(`files.write(path:string, data:string)`)}, {
+				"Writes the string ", boldItalic("data"), " to the file specified by ", boldItalic("path"), ".",
+				"\nIf the file does not exist, it is created. All directories to the path are created.",
+				"\nIf the file currently exists, it is truncated prior to write.",
+				"\nReturns: ", code(`bool`), " - success (or ", code(`undefined`), " for error)",
+			}},
+		},
+	},
+	"Notes:",
+	hanging{indent: 20, prefix: "• ", content: content{"all ", code(`path:string`), " args are either an absolute path - or taken as a relative path from currently executing ", code(`.js`), " file."}},
+	hanging{indent: 20, prefix: "• ", content: content{boldItalic("CAUTION"), italic(" access to the filesystem is unrestricted - write files with care!")}},
+}}
+
+var imagesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("images")}, content: content{
+	"The ", code(`images`), " object provides functionality to load, create, manipulate and save images.",
+	" All images are limited to ", code(`.png`), " format - for its suitability for pixel based images.",
+	"\nMethod on the ", code(`images`), " object:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`images.Load(path:string[,metadata:bool):Image`)}, {
+				"Loads the image specified by ", boldItalic("path"), ".",
+				"\nThe optional ", code(`metadata`), " arg specifies whether the image metadata is to be loaded.",
+				"\nReturns: ", code(`Image`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`images.LoadBase64(string):Image`)}, {
+				"Loads an image from the base64 encoded string.",
+				"\nReturns: ", code(`Image`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`images.LoadTTF(name:string, path:string):bool`)}, {
+				"Loads an additional font for use in drawing text on images.",
+				"\nReturns: ", code(`bool`), " - true if the load was successful.",
+			}},
+			{{codeCopyable(`images.MeasureText(txt:string[, options:obj):int`)}, {
+				"Measures the rendered width of the spacified ", code(`txt`), ".",
+				"\nThe optional ", code(`options`), " object can have the following properties:",
+				codeBlock{indent: 8, code: `{
+	typeface: "mono", // the name of the typeface (defaults to "regular")
+	size: 20, // the font size (defaults to 10)
+	dpi: 36 // the dpi (defaults to 72)
+}`},
+				"Returns: ", code(`int`), " - the measured width.",
+			}},
+		},
+	},
+	separator{},
+	h4("Creating Images"),
+	"To create a new ", code(`Image`), " object:",
+	indent{indent: 16, content: content{codeCopyable(`const img = new Image(width,height:int)`)}},
+	"Or a paletted image:",
+	indent{indent: 16, content: content{
+		codeCopyable(`const img = new Image(width,height:int,color:any...)`),
+		"\nwhere each ", code(`color`), " arg can be a string (in the format ", code(`#rrggbb`), " or ", code(`#rrggbbaa`), ")",
+		" or a ", code(`Color`), " object ", italic("(see below)."),
+	}},
+	separator{},
+	h4("Image object"),
+	"Provides the following methods:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`DrawImage(x,y:int,img:Image[,over:bool]):Image`)}, {
+				"Draws another image onto the image at the specified position.",
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`DrawPattern(x,y:int,pattern:Pattern[,options:obj[,over:bool]]):Image`)}, {
+				"Draws a ", code(`Pattern`), " onto the image at the specified position.",
+				"\nThe optional ", code(`options`), " arg can have the following properties:",
+				codeBlock{indent: 8, code: `{
+	cellSize: 4, // defaults to current settings
+	aliveColor: "#ff0000", // defaults to current settings
+	deadColor: "#00ff00", // defaults to current settings
+	borders: true, // defaults to current settings
+	interlaced: true, // only alive cells are drawn, defaults to false
+}`},
+				italic("Note: borders are not actually drawn - only the pixel spacing is left."),
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`Ellipse(x,y,x2,y2:int,color:any[,over:bool]):Image`)}, {
+				"Draws an ellipse onto the image at the specified position.",
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`FillEllipse(x,y,x2,y2:int,color:any[,over:bool]):Image`)}, {
+				"Draws a filled ellipse onto the image at the specified position.",
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`FillRect(x,y,width,height:int,color:any[,over:bool]):Image`)}, {
+				"Draws a filled rectangle onto the image at the specified position with the specified width and height.",
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`Height():int`)}, {
+				"Returns the image height.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`Line(x,y,x2,y2:int,color:any[,over:bool]):Image`)}, {
+				"Draws a line onto the image at the specified position.",
+				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
+				"\nReturns: ", code(`Image`),
+			}},
+			{{codeCopyable(`Metadata():object`)}, {
+				"Returns the original loaded image metadata.",
+				"\nReturns: ", code(`object`),
+			}},
+			{{codeCopyable(`Palette():[]Color`)}, {
+				"Returns the image color palette.",
+				"\nReturns: ", code(`[]Color`), " (or ", code(`undefined`), " if not a paletted image)",
+			}},
+			{{codeCopyable(`Pixel(x,y:int[,color:any]):Color`)}, {
+				"Gets, and optionally sets, the pixel color at the specified position.",
+				"\nWhen the optional ", code(`color`), " arg is specified, the pixel color is set.",
+				" The color can be specified as a string (in the format ", code(`#rrggbb`), " or ", code(`#rrggbbaa`), ") or as a ", code(`Color`), " object.",
+				" For paletted images, the color can also be specified as an ", code(`int`), " for the palette index.",
+				"\nReturns: ", code(`Color`), " - the current (or previous) pixel color.",
+			}},
+			{{codeCopyable(`Save(filename:string[,metadata:object]):bool`)}, {
+				"Save the image to the specified ", code(`filename`), " as a ", code(`png`), ".",
+				"\nReturns: ", code(`bool`), " - true if successful",
+			}},
+			{{codeCopyable(`Size():object`)}, {
+				"Returns the image size - as an object with properties ", code(`width`), " and ", code(`height`),
+				"\nReturns: ", code(`object`),
+			}},
+			{{codeCopyable(`Text(x,y:int,txt:string,color:any[,options:object]):Image`)}, {
+				"Draws the specified text onto the image at the specified position.",
+				"\nThe optional ", code(`options`), " object can have the following properties:",
+				codeBlock{indent: 8, code: `{
+	typeface: "mono", // the name of the typeface (defaults to "regular")
+	size: 20, // the font size (defaults to 10)
+	dpi: 36 // the dpi (defaults to 72)
+}`},
+				"Returns: ", code(`Image`),
+			}},
+			{{codeCopyable(`Width():int`)}, {
+				"Returns the image width.",
+				"\nReturns: ", code(`int`),
+			}},
+		},
+	},
+	separator{},
+	h4("Color object"),
+	"To create a new ", code(`Color`), " object:",
+	indent{indent: 16, spaceAfter: 8, content: content{
+		codeCopyable(`const c = new Color("#ff0000")`),
+		italic("\nor\n"),
+		codeCopyable(`const c = new Color("#ff00007f")`),
+		italic("\nor\n"),
+		codeCopyable(`const c = new Color(255,0,0,127)`),
+		italic("\nor\n"),
+		codeCopyable(`const c = new Color({Red:255, g: 127})`),
+		italic("\nproperty names are "), boldItalic("r"), italic(","), boldItalic("red"), italic(","), boldItalic("g"), italic(","), boldItalic("green"), italic(","), boldItalic("b"), italic(","), boldItalic("blue"), italic(","), boldItalic("a"), italic(","), boldItalic("alpha"),
+		italic(" - case insensitive, omitted components default to 0 (alpha defaults to 255)"),
+		italic("\nor\n"),
+		codeCopyable(`const c = new Color("Alice Blue")`),
+		italic("\ncolor names are case and space insensitive"),
+	}},
+	"The ", code(`color`), " object provides the following methods:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`R([value:int]):int`)}, {
+				"Gets, and optionally sets, the red component.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`G([value:int]):int`)}, {
+				"Gets, and optionally sets, the green component.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`R([value:int]):int`)}, {
+				"Gets, and optionally sets, the blue component.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`R([value:int]):int`)}, {
+				"Gets, and optionally sets, the alpha component.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`Hue():number`)}, {
+				"Gets the HSV hue.",
+				"\nReturns: ", code(`number`),
+			}},
+			{{codeCopyable(`Saturation():number`)}, {
+				"Gets the HSV saturation.",
+				"\nReturns: ", code(`number`),
+			}},
+			{{codeCopyable(`Value():number`)}, {
+				"Gets the HSV value.",
+				"\nReturns: ", code(`number`),
+			}},
+			{{codeCopyable(`PerceptualLightness():number`)}, {
+				"Gets the perceptual lightness.",
+				"\nReturns: ", code(`number`),
+			}},
+			{{codeCopyable(`String():string`)}, {
+				"Gets the color as a string - in the format ", code(`#rrggbb`), " (or ", code(`#rrggbbaa`), ")",
+				"\nReturns: ", code(`string`),
+			}},
+		},
+	},
+	separator{},
+	h4("Default typefaces"),
+	"For text drawing, the following default typefaces are available:\n",
+	code(`regular`), ", ", code(`regular bold`), ", ", code(`regular italic`), ", ", code(`regular bold italic`),
+	", ", code(`medium`), ", ", code(`medium italic`),
+	", ", code(`mono`), ", ", code(`mono bold`), ", ", code(`mono italic`), ", ", code(`mono bold italic`),
+	", ", code(`smallcaps`), ", ", code(`smallcaps italic`),
+}}
+
+var requireRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("require")}, content: content{
+	"The ", code(`require()`), " function is supported.",
+	"\nExample:",
+	indent{indent: 10, spaceAfter: 4, content: content{
+		italic("Shortcut javascript:"),
+		codeBlock{code: `const math = require('./mathUtil.js');
+console.log("REQUIRE TEST", math.add(10, 6));`},
+	}},
+	indent{indent: 10, spaceAfter: 8, content: content{
+		italic("File: "), code(`mathUtil.js`),
+		codeBlock{code: `function add(a, b) {
+	return a + b;
+}
+
+function subtract(a, b) {
+	return a - b;
+}
+
+function multiply(a, b) {
+	return a * b;
+}
+
+module.exports = {
+	add,
+	subtract,
+	multiply
+};`},
+	}},
+	italic("Note: Relative paths used in "), code(`require()`), italic(" are taken as relative to shortcut javascript file being executed."),
+}}
 
 var ruleObject = expandable{indent: 10, rightMargin: 10, border: true, title: "Rule object", content: content{
 	"provides the following methods:",
@@ -1105,6 +1343,22 @@ var dialogDefinition = expandable{indent: 10, rightMargin: 10, padding: 8, borde
 	"initial": 25 // optional - initial value (0-100)
 }`},
 		italic("Note: Progress bar is display only - and cannot be interacted with by dialog user."),
+	}},
+	indent{indent: 8, content: content{
+		h4("• Image"),
+		"Example:",
+		codeBlock{code: `
+{
+	"type": "image",
+	"name": "img1", // optional - not shown in response but allows addressing
+	"image": "/Users/me/Documents/my.png",
+	"width": 200, // optional - defaults to image width
+	"height": 100, // optional - defaults to image height
+	"dpi": true // optional - defaults to false - use device pixels
+}`},
+		"Note: The ", code(`image`), " property can be specified as a string (filename)",
+		" or an ", code(`Image`), " object ", italic("(see "), boldItalic("images"), italic(" reference below)."),
+		" Specifying ", code(`Image`), " means the image can be updated outside the dialog.",
 	}},
 	indent{indent: 8, content: content{
 		h4("• Re-label Ok button"),

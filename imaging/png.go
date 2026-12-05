@@ -8,11 +8,16 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"slices"
 	"strings"
 )
 
 func PngEncode(w io.Writer, img image.Image, metadata [][2]string) error {
-	metadata = append(metadata[:len(metadata):len(metadata)], [2]string{"Producer", "GoGoL"})
+	if !slices.ContainsFunc(metadata, func(e [2]string) bool {
+		return e[0] == "Producer"
+	}) {
+		metadata = append(metadata[:len(metadata):len(metadata)], [2]string{"Producer", "GoGoL"})
+	}
 	pw := newPngEncoder(w, img, metadata)
 	return pw.encode()
 }

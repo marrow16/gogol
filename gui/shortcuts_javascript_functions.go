@@ -26,6 +26,7 @@ import (
 
 func (c *Core) registerJavascriptFunctions(rt *goja.Runtime, ah shortcuts.ActionHolder, basePath string, callStack []string) {
 	_ = rt.Set("callStack", slices.Clone(callStack))
+	registerJavascriptImages(c, rt, ah, basePath)
 	objs := make(map[string]*goja.Object)
 	for name, fn := range jsFunctions {
 		if objName, mName, ok := strings.Cut(name, "."); ok {
@@ -1338,14 +1339,14 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		}
 		return -1, err
 	},
-	"promptDialog": func(c *Core, rt *goja.Runtime, args []goja.Value, _ jsPath, constructor bool) (any, error) {
+	"promptDialog": func(c *Core, rt *goja.Runtime, args []goja.Value, basePath jsPath, constructor bool) (any, error) {
 		var err error
 		if len(args) > 1 {
 			prompt := args[0].ToString().String()
 			d := args[1].Export()
 			if def, ok := d.([]any); ok {
 				var dlg *shortcutPromptDialog
-				if dlg, err = newShortcutPromptDialog(c, rt, prompt, def); dlg != nil {
+				if dlg, err = newShortcutPromptDialog(c, rt, basePath, prompt, def); dlg != nil {
 					if constructor {
 						return &PromptDialogWrapper{core: c, dlg: dlg}, err
 					}
@@ -1430,7 +1431,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 	"console.log": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		switch {
 		case len(args) == 1:
-			msg := fmt.Sprintf("%v\n", args[0].Export())
+			msg := fmt.Sprintf("%+v\n", args[0].Export())
 			_, _ = c.shortcutLogger.Write([]byte(msg))
 		case len(args) > 1:
 			var sb strings.Builder
@@ -1438,7 +1439,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%v", arg.Export()))
+				sb.WriteString(fmt.Sprintf("%+v", arg.Export()))
 			}
 			sb.WriteString("\n")
 			_, _ = c.shortcutLogger.Write([]byte(sb.String()))
@@ -1449,14 +1450,14 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		var err error
 		switch {
 		case len(args) == 1:
-			err = fmt.Errorf("%v", args[0])
+			err = fmt.Errorf("%+v", args[0])
 		case len(args) > 1:
 			var sb strings.Builder
 			for _, arg := range args {
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%v", arg))
+				sb.WriteString(fmt.Sprintf("%+v", arg))
 			}
 			err = errors.New(sb.String())
 		}
@@ -1467,14 +1468,14 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		var msg string
 		switch {
 		case len(args) == 1:
-			msg = fmt.Sprintf("%v", args[0].Export())
+			msg = fmt.Sprintf("%+v", args[0].Export())
 		case len(args) > 1:
 			var sb strings.Builder
 			for _, arg := range args {
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%v", arg.Export()))
+				sb.WriteString(fmt.Sprintf("%+v", arg.Export()))
 			}
 			msg = sb.String()
 		}

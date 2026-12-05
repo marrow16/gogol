@@ -100,7 +100,12 @@ const dialog = [
                 width: 12,
                 radius: 0,
                 color: cellDeadColor(),
-                progressColor: cellAliveColor()
+                progressColor: cellAliveColor(),
+                when: (res, dlg) => {
+                    // not really checking when to show - just using refresh to update
+                    updateCurrent(dlg);
+                    return true;
+                }
             },
             {
                 type: "label",

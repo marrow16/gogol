@@ -906,3 +906,34 @@ func parseColor(s string) (c color.NRGBA, ok bool) {
 		A: 0xff,
 	}, true
 }
+
+var colorARegex = regexp.MustCompile("^#[0-9a-fA-F]{8}$")
+
+func parseColorAlpha(s string) (c color.NRGBA, ok bool) {
+	switch {
+	case colorRegex.MatchString(s):
+		ok = true
+		r, _ := strconv.ParseUint(s[1:3], 16, 8)
+		g, _ := strconv.ParseUint(s[3:5], 16, 8)
+		b, _ := strconv.ParseUint(s[5:7], 16, 8)
+		c = color.NRGBA{
+			R: uint8(r),
+			G: uint8(g),
+			B: uint8(b),
+			A: 0xff,
+		}
+	case colorARegex.MatchString(s):
+		ok = true
+		r, _ := strconv.ParseUint(s[1:3], 16, 8)
+		g, _ := strconv.ParseUint(s[3:5], 16, 8)
+		b, _ := strconv.ParseUint(s[5:7], 16, 8)
+		a, _ := strconv.ParseUint(s[7:9], 16, 8)
+		c = color.NRGBA{
+			R: uint8(r),
+			G: uint8(g),
+			B: uint8(b),
+			A: uint8(a),
+		}
+	}
+	return c, ok
+}
