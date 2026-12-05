@@ -117,7 +117,7 @@ func NewColorPicker(theme *material.Theme, clr color.NRGBA, fn func(color.NRGBA)
 		result.opened = false
 	})
 	result.dropdownFocus = result.redInput.SetFocused
-	h, s, v := toHsv(clr)
+	h, s, v := ToHsv(clr)
 	result.hue, result.saturation, result.brightness = h, s, v
 	result.hueLabel.Alignment = text.End
 	result.saturationLabel.Alignment = text.End
@@ -349,9 +349,9 @@ func (i *ColorPicker) updateSliders(gtx layout.Context) {
 	if i.hueSlider.Update(gtx) {
 		if i.hue <= 0 {
 			i.hue = i.hueSlider.Value() * 360
-			_, _, v := toHsv(i.current)
+			_, _, v := ToHsv(i.current)
 			i.current = toRgb(i.hue, 1-v, v)
-			_, i.saturation, i.brightness = toHsv(i.current)
+			_, i.saturation, i.brightness = ToHsv(i.current)
 		} else {
 			i.hue = i.hueSlider.Value() * 360
 			i.current = toRgb(i.hue, i.saturation, i.brightness)
@@ -359,10 +359,10 @@ func (i *ColorPicker) updateSliders(gtx layout.Context) {
 		if max(i.current.R, i.current.G, i.current.B) == 0 {
 			// black - set max saturation & min brightness...
 			i.current = toRgb(i.hue, 1, 0.005)
-			_, i.saturation, i.brightness = toHsv(i.current)
+			_, i.saturation, i.brightness = ToHsv(i.current)
 		} else if min(i.current.R, i.current.G, i.current.B) == 255 {
 			i.current = toRgb(i.hue, 1, 0.995)
-			_, i.saturation, i.brightness = toHsv(i.current)
+			_, i.saturation, i.brightness = ToHsv(i.current)
 		}
 		i.editor.SetText(hexColor(i.current))
 		i.saturationSlider.SetValue(i.saturation)
@@ -379,7 +379,7 @@ func (i *ColorPicker) updateSliders(gtx layout.Context) {
 		i.redInput.SetValue(int(i.current.R))
 		i.greenInput.SetValue(int(i.current.G))
 		i.blueInput.SetValue(int(i.current.B))
-		h, _, v := toHsv(i.current)
+		h, _, v := ToHsv(i.current)
 		i.hueSlider.SetValue(h / 360)
 		i.brightnessSlider.SetValue(v)
 		i.notifyChanges()
@@ -398,7 +398,7 @@ func (i *ColorPicker) updateSliders(gtx layout.Context) {
 		i.redInput.SetValue(int(i.current.R))
 		i.greenInput.SetValue(int(i.current.G))
 		i.blueInput.SetValue(int(i.current.B))
-		h, _, _ := toHsv(i.current)
+		h, _, _ := ToHsv(i.current)
 		i.hueSlider.SetValue(h / 360)
 		i.notifyChanges()
 	}
@@ -432,7 +432,7 @@ func (i *ColorPicker) layoutColorSquare(gtx layout.Context) layout.Dimensions {
 				// check we're not into margin...
 				if c.A != 0 {
 					i.current = color.NRGBA{R: c.R, G: c.G, B: c.B, A: 255}
-					i.hue, i.saturation, i.brightness = toHsv(i.current)
+					i.hue, i.saturation, i.brightness = ToHsv(i.current)
 					i.editor.SetText(hexColor(i.current))
 					i.updateControls()
 					i.notifyChanges()
@@ -474,14 +474,14 @@ func (i *ColorPicker) layoutColorSquare(gtx layout.Context) layout.Dimensions {
 		paint.PaintOp{}.Add(gtx.Ops)
 		// marker position in displayed coordinates
 		x, y := i.colorSquarePosition(gtx)
-		drawMarker(gtx, x, y, perceptualLightness(i.current) < 0.45)
+		drawMarker(gtx, x, y, PerceptualLightness(i.current) < 0.45)
 		pointer.CursorPointer.Add(gtx.Ops)
 		return layout.Dimensions{Size: dims}
 	})
 }
 
 func (i *ColorPicker) colorSquarePosition(gtx layout.Context) (x, y int) {
-	h, s, v := toHsv(i.current)
+	h, s, v := ToHsv(i.current)
 	margin := gtx.Dp(squareMargin)
 	wd := gtx.Constraints.Max.X - margin*2
 	if h < 0 {
@@ -518,7 +518,7 @@ func drawMarker(gtx layout.Context, x, y int, light bool) {
 }
 
 func (i *ColorPicker) colorSquareImage(gtx layout.Context) *image.RGBA {
-	h, _, _ := toHsv(i.current)
+	h, _, _ := ToHsv(i.current)
 	deltaHue := math.Abs(float64(i.cachedHue - h))
 	deltaHue = min(deltaHue, 360-deltaHue)
 	if i.cachedSquare == nil || i.cachedSquare.Bounds().Dx() != gtx.Constraints.Max.X || deltaHue >= 1.0 {
@@ -661,7 +661,7 @@ func (i *ColorPicker) handleUpDownKeys(gtx layout.Context) {
 					B: uint8(b),
 					A: 0xff,
 				}
-				i.hue, i.saturation, i.brightness = toHsv(i.current)
+				i.hue, i.saturation, i.brightness = ToHsv(i.current)
 				i.updateControls()
 				i.notifyChanges()
 			case key.NameDownArrow:
@@ -684,7 +684,7 @@ func (i *ColorPicker) handleUpDownKeys(gtx layout.Context) {
 					B: uint8(b),
 					A: 0xff,
 				}
-				i.hue, i.saturation, i.brightness = toHsv(i.current)
+				i.hue, i.saturation, i.brightness = ToHsv(i.current)
 				i.updateControls()
 				i.notifyChanges()
 			}
@@ -725,7 +725,7 @@ func (i *ColorPicker) changed() {
 		i.current = color.NRGBA{A: 255}
 	}
 	if actualChange {
-		i.hue, i.saturation, i.brightness = toHsv(i.current)
+		i.hue, i.saturation, i.brightness = ToHsv(i.current)
 		i.updateControls()
 		i.notifyChanges()
 	}
@@ -742,7 +742,7 @@ func (i *ColorPicker) updateControls() {
 		i.redInput.SetValue(int(i.current.R))
 		i.greenInput.SetValue(int(i.current.G))
 		i.blueInput.SetValue(int(i.current.B))
-		h, s, v := toHsv(i.current)
+		h, s, v := ToHsv(i.current)
 		i.hueSlider.SetValue(h / 360)
 		i.saturationSlider.SetValue(s)
 		i.brightnessSlider.SetValue(v)
@@ -759,7 +759,7 @@ func (i *ColorPicker) componentChanged(c colorComponent, v int) {
 		case blue:
 			i.current.B = uint8(v)
 		}
-		i.hue, i.saturation, i.brightness = toHsv(i.current)
+		i.hue, i.saturation, i.brightness = ToHsv(i.current)
 		i.hueSlider.SetValue(i.hue / 360)
 		i.saturationSlider.SetValue(i.saturation)
 		i.brightnessSlider.SetValue(i.brightness)
@@ -788,7 +788,7 @@ func (i *ColorPicker) IsFocused(gtx layout.Context) bool {
 func (i *ColorPicker) SetValue(c color.NRGBA) {
 	i.current = c
 	i.undo = c
-	i.hue, i.saturation, i.brightness = toHsv(i.current)
+	i.hue, i.saturation, i.brightness = ToHsv(i.current)
 	i.editor.SetText(hexColor(c))
 	i.updateControls()
 }
@@ -828,7 +828,7 @@ func toRgb(hue, saturation, brightness float32) color.NRGBA {
 	}
 }
 
-func toHsv(c color.NRGBA) (hue, saturation, brightness float32) {
+func ToHsv(c color.NRGBA) (hue, saturation, brightness float32) {
 	r := float32(c.R) / 255
 	g := float32(c.G) / 255
 	b := float32(c.B) / 255
@@ -857,7 +857,7 @@ func toHsv(c color.NRGBA) (hue, saturation, brightness float32) {
 	return hue, saturation, brightness
 }
 
-func perceptualLightness(c color.NRGBA) float32 {
+func PerceptualLightness(c color.NRGBA) float32 {
 	r := float64(c.R) / 255
 	g := float64(c.G) / 255
 	b := float64(c.B) / 255
@@ -943,7 +943,7 @@ func (fc *FavouriteColors) layout(gtx layout.Context, cp *ColorPicker, width int
 		if clickable.Clicked(gtx) {
 			if clr != nil {
 				cp.current = *clr
-				cp.hue, cp.saturation, cp.brightness = toHsv(cp.current)
+				cp.hue, cp.saturation, cp.brightness = ToHsv(cp.current)
 				cp.updateControls()
 				cp.editor.SetText(hexColor(cp.current))
 				cp.notifyChanges()

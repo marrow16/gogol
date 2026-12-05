@@ -48,7 +48,6 @@ func (b *Button) IsFocused(gtx layout.Context) bool {
 }
 
 func (b *Button) SetFocused(gtx layout.Context) {
-
 	gtx.Execute(key.FocusCmd{Tag: &b.clickable})
 }
 
