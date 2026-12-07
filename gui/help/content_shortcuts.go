@@ -664,6 +664,7 @@ var contentShortCutsJsRef = content{
 	consoleRef,
 	filesRef,
 	imagesRef,
+	httpRef,
 	requireRef,
 	expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("Example - Save Animation")}, content: content{
 		"The following javascript demonstrates adding a UI dialog to save the ", Instrumentation.link("record instrument"), " animation - allowing the user to define the start frame, maximum frames, settings and optional metadata (which the standard UI does not support).",
@@ -795,7 +796,7 @@ var filesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: conte
 var imagesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("images")}, content: content{
 	"The ", code(`images`), " object provides functionality to load, create, manipulate and save images.",
 	" All images are limited to ", code(`.png`), " format - for its suitability for pixel based images.",
-	"\nMethod on the ", code(`images`), " object:",
+	"\nMethods on the ", code(`images`), " object:",
 	table{
 		borders:    true,
 		padding:    4,
@@ -1021,6 +1022,145 @@ var imagesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: cont
 	", ", code(`medium`), ", ", code(`medium italic`),
 	", ", code(`mono`), ", ", code(`mono bold`), ", ", code(`mono italic`), ", ", code(`mono bold italic`),
 	", ", code(`smallcaps`), ", ", code(`smallcaps italic`),
+}}
+
+var httpRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("http")}, content: content{
+	"The ", code(`http`), " object provides basic functionality for accessing http resources.",
+	"\nMethods on the ", code(`http`), " object:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`http.Delete(url:string):Response`)}, {
+				"Performs a ", code(`DELETE`), " request on the specified url.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Get(url:string):Response`)}, {
+				"Performs a ", code(`GET`), " request on the specified url.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Head(url:string):Response`)}, {
+				"Performs a ", code(`HEAD`), " request on the specified url.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Patch(url:string,contentType:string,body:string):Response`)}, {
+				"Performs a ", code(`PATCH`), " request on the specified url with the specified content type and body payload.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Post(url:string,contentType:string,body:string):Response`)}, {
+				"Performs a ", code(`POST`), " request on the specified url with the specified content type and body payload.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Put(url:string,contentType:string,body:string):Response`)}, {
+				"Performs a ", code(`PUT`), " request on the specified url with the specified content type and body payload.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`http.Timeout([ms:int]):int`)}, {
+				"Gets, and optionally sets, the default timeout (in milliseconds) for http requests.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`http.MaxResponseSize([size:int]):int`)}, {
+				"Gets, and optionally sets, the maximum response size to read for http requests.",
+				"\nReturns: ", code(`int`),
+			}},
+		},
+	},
+	separator{},
+	h4("Response object"),
+	"Methods on the ", code(`Response`), " object:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`Body():string`)}, {
+				"Gets the response body.",
+				"\nReturns: ", code(`string`),
+			}},
+			{{codeCopyable(`ContentLength():int`)}, {
+				"Gets the response content length.",
+				"\nReturns: ", code(`int`),
+			}},
+			{{codeCopyable(`Headers():object`)}, {
+				"Gets the response headers.",
+				"\nReturns: ", code(`object`),
+			}},
+			{{codeCopyable(`StatusCode():int`)}, {
+				"Gets the response http status code.",
+				"\nReturns: ", code(`int`),
+			}},
+		},
+	},
+	separator{},
+	h4("Request object"),
+	"In addition to the ", code(`http.Get()`), " and ", code(`http.Post()`), " methods etc. - more complex requests can be created using the ", code(`Request`), " object.",
+	"\nTo create a new ", code(`Request`), " object:",
+	indent{indent: 16, content: content{
+		codeCopyable(`const req = new Request(url:string)`),
+		italic(" (the http method defaults to GET)"),
+	}},
+	"or:",
+	indent{indent: 16, spaceAfter: 4, content: content{codeCopyable(`const req = new Request(method:string,url:string)`)}},
+	"Methods on the ", code(`Request`), " object:",
+	table{
+		borders:    true,
+		padding:    4,
+		spaceAfter: 4,
+		columns: []tableColumn{
+			{
+				width:  50,
+				header: "Method",
+			},
+			{
+				header: "Description",
+			},
+		},
+		rows: []tableRow{
+			{{codeCopyable(`Method([string]):string`)}, {
+				"Gets, and optionally sets, the request http method.",
+				"\nReturns: ", code(`string`),
+			}},
+			{{codeCopyable(`Send():Response`)}, {
+				"Sends the http request.",
+				"\nReturns: ", code(`Response`), " (or ", code(`undefined`), " for error)",
+			}},
+			{{codeCopyable(`SetBasicAuth(username:string,password:string):Request`)}, {
+				"Sets the basic auth credentials for the http request.",
+				"\nReturns: ", code(`Request`),
+			}},
+			{{codeCopyable(`SetBody(value:string):Request`)}, {
+				"Sets the body payload for the http request.",
+				"\nReturns: ", code(`Request`),
+			}},
+			{{codeCopyable(`SetHeader(name:string,value:string):Request`)}, {
+				"Sets a specific header for the http request.",
+				"\nReturns: ", code(`Request`),
+			}},
+			{{codeCopyable(`Url([string]):string`)}, {
+				"Gets, and optionally sets, the request url.",
+				"\nReturns: ", code(`string`),
+			}},
+		},
+	},
 }}
 
 var requireRef = expandable{padding: 4, border: true, spaceBefore: 8, title: content{bold("require")}, content: content{

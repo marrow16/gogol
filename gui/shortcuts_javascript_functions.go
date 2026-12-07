@@ -27,6 +27,7 @@ import (
 func (c *Core) registerJavascriptFunctions(rt *goja.Runtime, ah shortcuts.ActionHolder, basePath string, callStack []string) {
 	_ = rt.Set("callStack", slices.Clone(callStack))
 	registerJavascriptImages(c, rt, ah, basePath)
+	registerJavascriptHttp(c, rt, ah)
 	objs := make(map[string]*goja.Object)
 	for name, fn := range jsFunctions {
 		if objName, mName, ok := strings.Cut(name, "."); ok {
@@ -1078,83 +1079,94 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		var err error
 		if len(args) > 0 {
 			p := args[0].Export()
-			if pattern, ok := p.(patterns.Pattern); ok {
-				cs := c.settings.CellSize
-				b := c.settings.CellBorders
-				ac := c.settings.CellAliveColor
-				dc := c.settings.CellDeadColor
-				bc := c.settings.CellBorderColor
-				var filename string
-				var metadata [][2]string
-				if len(args) > 1 {
-					filename, err = basePath.resolve(args[1].ToString().String(), true)
-					if len(args) > 2 {
-						val := args[2].Export()
-						if metadataArg, ok := val.(map[string]any); ok {
-							for k, v := range metadataArg {
-								metadata = append(metadata, [2]string{
-									k, fmt.Sprintf("%v", v),
-								})
-							}
-							slices.SortFunc(metadata, func(a, b [2]string) int {
-								return strings.Compare(a[0], b[0])
+			var pattern patterns.Pattern
+			switch pt := p.(type) {
+			case patterns.Pattern:
+				pattern = pt
+			case *patterns.Pattern:
+				pattern = *pt
+			default:
+				return nil, errors.New("not a pattern arg")
+			}
+			cs := c.settings.CellSize
+			b := c.settings.CellBorders
+			ac := c.settings.CellAliveColor
+			dc := c.settings.CellDeadColor
+			bc := c.settings.CellBorderColor
+			var filename string
+			var metadata [][2]string
+			if len(args) > 1 {
+				filename, err = basePath.resolve(args[1].ToString().String(), true)
+				if len(args) > 2 {
+					val := args[2].Export()
+					if metadataArg, ok := val.(map[string]any); ok {
+						for k, v := range metadataArg {
+							metadata = append(metadata, [2]string{
+								k, fmt.Sprintf("%v", v),
 							})
 						}
-						if len(args) > 3 {
-							ov := args[3].Export()
-							if mv, ok := ov.(map[string]any); ok {
-								ops := jsItemDecoder(mv)
-								cs = max(ops.integer("cellSize", cs), 1)
-								b = ops.bool("borders", b)
-								if c := ops.color("aliveColor"); c != nil {
-									ac = *c
-								}
-								if c := ops.color("deadColor"); c != nil {
-									dc = *c
-								}
-								if c := ops.color("borderColor"); c != nil {
-									bc = *c
-								}
+						slices.SortFunc(metadata, func(a, b [2]string) int {
+							return strings.Compare(a[0], b[0])
+						})
+					}
+					if len(args) > 3 {
+						ov := args[3].Export()
+						if mv, ok := ov.(map[string]any); ok {
+							ops := jsItemDecoder(mv)
+							cs = max(ops.integer("cellSize", cs), 1)
+							b = ops.bool("borders", b)
+							if c := ops.color("aliveColor"); c != nil {
+								ac = *c
+							}
+							if c := ops.color("deadColor"); c != nil {
+								dc = *c
+							}
+							if c := ops.color("borderColor"); c != nil {
+								bc = *c
 							}
 						}
 					}
-				} else {
-					filename, err = basePath.resolve(c.nowFilename("Pattern", ".png"), true)
-				}
-				if err != nil {
-					return nil, err
-				}
-				var f *os.File
-				if f, err = saveFile(filename, false); err == nil {
-					defer func() {
-						_ = f.Close()
-					}()
-					img := imaging.PatternImagePaletted(pattern, imaging.Config{
-						CellSize:    cs,
-						Borders:     b,
-						AliveColor:  ac,
-						DeadColor:   dc,
-						BorderColor: bc,
-					})
-					err = imaging.PngEncode(f, img, metadata)
 				}
 			} else {
-				err = errors.New("first arg must be a pattern")
+				filename, err = basePath.resolve(c.nowFilename("Pattern", ".png"), true)
 			}
+			if err != nil {
+				return nil, err
+			}
+			var f *os.File
+			if f, err = saveFile(filename, false); err == nil {
+				defer func() {
+					_ = f.Close()
+				}()
+				img := imaging.PatternImagePaletted(pattern, imaging.Config{
+					CellSize:    cs,
+					Borders:     b,
+					AliveColor:  ac,
+					DeadColor:   dc,
+					BorderColor: bc,
+				})
+				err = imaging.PngEncode(f, img, metadata)
+			}
+		} else {
+			err = errors.New("first arg must be a pattern")
 		}
 		return nil, err
 	},
 	"addCapturedPattern": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
-		var err error
-		if len(args) >= 1 {
+		if len(args) > 0 {
 			p := args[0].Export()
-			if pattern, ok := p.(patterns.Pattern); ok {
-				c.statusBar.menuPopup.capturedPatternsPopout.addCapturedPattern(pattern, false)
-			} else {
-				err = errors.New("arg must be a pattern")
+			var pattern patterns.Pattern
+			switch pt := p.(type) {
+			case patterns.Pattern:
+				pattern = pt
+			case *patterns.Pattern:
+				pattern = *pt
+			default:
+				return nil, errors.New("not a pattern arg")
 			}
+			c.statusBar.menuPopup.capturedPatternsPopout.addCapturedPattern(pattern, false)
 		}
-		return nil, err
+		return nil, nil
 	},
 	"newPattern": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		switch len(args) {
