@@ -30,7 +30,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 	addLabel = true
 	switch strings.ToLower(t) {
 	case "str", "string":
-		maxLen := max(item.integer("maxLen", 10), 0)
+		maxLen := max(item.integer("maxLen", 0), 0)
 		input := controls.NewInput(theme, item.string("filter"), maxLen, func(s string) {
 			parent.changed(name, s)
 		}).MaximumWidth(max(item.integer("maxWidth", 0), 0))
@@ -1553,9 +1553,9 @@ func (i *dialogItemList) response(response map[string]any) {
 func (i *dialogItemList) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions {
 	ht := 0
 	if i.maxLen > 2 {
-		ht = (txtDims.Y * i.maxLen) + 2
+		ht = (txtDims.Y * i.maxLen) + gtx.Dp(2)
 	} else {
-		ht = (txtDims.Y * 3) + 2
+		ht = (txtDims.Y * 3) + gtx.Dp(2)
 	}
 	maxWd := 0
 	if i.maxWidth > 0 {

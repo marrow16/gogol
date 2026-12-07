@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"gioui.org/font"
+	"gioui.org/io/clipboard"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"github.com/dop251/goja"
 	"github.com/marrow16/gogol/gui/controls"
+	"io"
 	"maps"
 	"strings"
 	"sync"
@@ -133,6 +135,7 @@ type shortcutPromptDialog struct {
 	onTimerCallback  func(goja.FunctionCall) goja.Value
 	onTimerDuration  time.Duration
 	onTimer          *time.Timer
+	copyBuffer       string
 	mutex            sync.RWMutex
 }
 
@@ -224,6 +227,13 @@ func (p *shortcutPromptDialog) submit(response map[string]any, button string) {
 }
 
 func (p *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimensions {
+	if len(p.copyBuffer) > 0 {
+		gtx.Execute(clipboard.WriteCmd{
+			Type: clipboardWriteType,
+			Data: io.NopCloser(strings.NewReader(p.copyBuffer)),
+		})
+		p.copyBuffer = ""
+	}
 	labelWidth := measureMaxText(gtx, font.Bold, p.labels...)
 	response := p.copySetValues()
 	for _, item := range p.items {
@@ -246,6 +256,8 @@ func (p *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimension
 	}
 	rows := make([]layout.FlexChild, 0, len(p.items)+1)
 	txtDims := measureText(gtx, "\u2003").Size
+	htDims := measureText(gtx, "Yy").Size
+	txtDims.Y = htDims.Y
 	for _, i := range p.items {
 		item := i
 		if item.when(response, p) && !p.isHidden(item) {
@@ -393,6 +405,13 @@ func (w *PromptDialogWrapper) Clear(name string) {
 func (w *PromptDialogWrapper) SetFocused(name string) {
 	w.dlg.mutex.Lock()
 	w.dlg.focused = name
+	w.dlg.mutex.Unlock()
+	window.Invalidate()
+}
+
+func (w *PromptDialogWrapper) SetClipboard(value string) {
+	w.dlg.mutex.Lock()
+	w.dlg.copyBuffer = value
 	w.dlg.mutex.Unlock()
 	window.Invalidate()
 }

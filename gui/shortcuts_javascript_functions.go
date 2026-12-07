@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1685,6 +1686,25 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				return nil, nil
 			}
 		}
+	},
+	// utility...
+	"atob": func(_ *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
+		if len(args) > 0 {
+			s := strings.Join(strings.Fields(args[0].ToString().String()), "")
+			data, err := base64.StdEncoding.DecodeString(s)
+			if err != nil {
+				data, err = base64.RawStdEncoding.DecodeString(s)
+			}
+			return string(data), err
+		}
+		return nil, nil
+	},
+	"btoa": func(_ *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
+		if len(args) > 0 {
+			s := args[0].ToString().String()
+			return base64.StdEncoding.EncodeToString([]byte(s)), nil
+		}
+		return nil, nil
 	},
 }
 var jsConstructors = map[string]string{
