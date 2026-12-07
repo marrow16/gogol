@@ -131,6 +131,9 @@ func (j *jsImages) logError(err error, fname string) {
 	if j.core.shortcutErrorLogger != nil {
 		j.core.shortcutErrorLogger.Error(err, &j.ah, jsCallInfo(j.rt, fname)...)
 	}
+	if j.rt.Get("exceptions").ToBoolean() {
+		panic(j.rt.ToValue(err.Error()))
+	}
 }
 
 func (j *jsImages) FromImage(img image.Image) *jsImage {
@@ -686,43 +689,50 @@ func (i *jsImage) DrawImage(x, y int, args ...any) *jsImage {
 
 func (i *jsImage) DrawPattern(x, y int, args ...any) *jsImage {
 	if len(args) > 0 {
-		if patt, ok := args[0].(patterns.Pattern); ok {
-			over := overArg(args, 2)
-			cs := i.jsi.core.settings.CellSize
-			border := i.jsi.core.settings.CellBorders
-			borderSize := 1
-			ac := i.jsi.core.settings.CellAliveColor
-			dc := i.jsi.core.settings.CellDeadColor
-			interlaced := false
-			if len(args) > 1 {
-				if mv, ok := args[1].(map[string]any); ok {
-					ops := jsItemDecoder(mv)
-					cs = max(ops.integer("cellSize", cs), 1)
-					border = ops.bool("borders", border)
-					borderSize = max(ops.integer("borderSize", borderSize), 1)
-					if c := ops.color("aliveColor"); c != nil {
-						ac = *c
-					}
-					if c := ops.color("deadColor"); c != nil {
-						dc = *c
-					}
-					interlaced = ops.bool("interlaced", interlaced)
-				}
-			}
-			bOff := 0
-			if border {
-				bOff = borderSize
-			}
-			patt.DrawTo(patterns.Rotate0, func(row, col int, alive bool) {
-				xMin := x + (col * (cs + bOff))
-				yMin := y + (row * (cs + bOff))
-				if alive {
-					i.FillRect(xMin, yMin, cs, cs, ac, over)
-				} else if !interlaced {
-					i.FillRect(xMin, yMin, cs, cs, dc, over)
-				}
-			})
+		var patt patterns.Pattern
+		switch at := args[0].(type) {
+		case patterns.Pattern:
+			patt = at
+		case *patterns.Pattern:
+			patt = *at
+		default:
+			return i
 		}
+		over := overArg(args, 2)
+		cs := i.jsi.core.settings.CellSize
+		border := i.jsi.core.settings.CellBorders
+		borderSize := 1
+		ac := i.jsi.core.settings.CellAliveColor
+		dc := i.jsi.core.settings.CellDeadColor
+		interlaced := false
+		if len(args) > 1 {
+			if mv, ok := args[1].(map[string]any); ok {
+				ops := jsItemDecoder(mv)
+				cs = max(ops.integer("cellSize", cs), 1)
+				border = ops.bool("borders", border)
+				borderSize = max(ops.integer("borderSize", borderSize), 1)
+				if c := ops.color("aliveColor"); c != nil {
+					ac = *c
+				}
+				if c := ops.color("deadColor"); c != nil {
+					dc = *c
+				}
+				interlaced = ops.bool("interlaced", interlaced)
+			}
+		}
+		bOff := 0
+		if border {
+			bOff = borderSize
+		}
+		patt.DrawTo(patterns.Rotate0, func(row, col int, alive bool) {
+			xMin := x + (col * (cs + bOff))
+			yMin := y + (row * (cs + bOff))
+			if alive {
+				i.FillRect(xMin, yMin, cs, cs, ac, over)
+			} else if !interlaced {
+				i.FillRect(xMin, yMin, cs, cs, dc, over)
+			}
+		})
 	}
 	return i
 }
