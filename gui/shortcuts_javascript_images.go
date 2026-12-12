@@ -11,6 +11,7 @@ import (
 	"github.com/marrow16/gogol/imaging"
 	"github.com/marrow16/gogol/patterns"
 	"golang.org/x/image/colornames"
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/gobolditalic"
@@ -555,7 +556,7 @@ func (i *jsImage) Line(x, y int, x2, y2 int, c any, args ...any) *jsImage {
 		}
 		e := dx + dy
 		for {
-			i.setPixel(y, x, clr, over)
+			i.setPixel(x, y, clr, over)
 			if x == x2 && y == y2 {
 				break
 			}
@@ -588,10 +589,10 @@ func (i *jsImage) Ellipse(x, y, x2, y2 int, c any, args ...any) *jsImage {
 		dy := 2 * rx2 * py
 		p1 := ry2 - rx2*ry + rx2/4
 		for dx < dy {
-			i.setPixel(cy+py, cx+px, clr, over)
-			i.setPixel(cy+py, cx-px, clr, over)
-			i.setPixel(cy-py, cx+px, clr, over)
-			i.setPixel(cy-py, cx-px, clr, over)
+			i.setPixel(cx+px, cy+py, clr, over)
+			i.setPixel(cx-px, cy+py, clr, over)
+			i.setPixel(cx+px, cy-py, clr, over)
+			i.setPixel(cx-px, cy-py, clr, over)
 			px++
 			dx += 2 * ry2
 			if p1 < 0 {
@@ -604,10 +605,10 @@ func (i *jsImage) Ellipse(x, y, x2, y2 int, c any, args ...any) *jsImage {
 		}
 		p2 := ry2*(px*px+px) + rx2*(py-1)*(py-1) - rx2*ry2
 		for py >= 0 {
-			i.setPixel(cy+py, cx+px, clr, over)
-			i.setPixel(cy+py, cx-px, clr, over)
-			i.setPixel(cy-py, cx+px, clr, over)
-			i.setPixel(cy-py, cx-px, clr, over)
+			i.setPixel(cx+px, cy+py, clr, over)
+			i.setPixel(cx-px, cy+py, clr, over)
+			i.setPixel(cx+px, cy-py, clr, over)
+			i.setPixel(cx-px, cy-py, clr, over)
 			py--
 			dy -= 2 * rx2
 			if p2 > 0 {
@@ -616,6 +617,107 @@ func (i *jsImage) Ellipse(x, y, x2, y2 int, c any, args ...any) *jsImage {
 				px++
 				dx += 2 * ry2
 				p2 += dx - dy + rx2
+			}
+		}
+	}
+	return i
+}
+
+func (i *jsImage) Copy(x, y, width, height int) *jsImage {
+	bounds := i.image().Bounds()
+	if width < 0 {
+		width = bounds.Max.X - x
+	}
+	if height < 0 {
+		height = bounds.Max.Y - y
+	}
+	if width <= 0 || height <= 0 {
+		return nil
+	}
+	dst := &jsImage{
+		jsi: i.jsi,
+	}
+	if i.paletted {
+		dst.paletted = true
+		dst.palette = i.palette
+		dst.imgP = image.NewPaletted(
+			image.Rect(0, 0, width, height),
+			i.palette,
+		)
+	} else {
+		dst.img = image.NewNRGBA(image.Rect(0, 0, width, height))
+	}
+	srcRect := image.Rect(x, y, x+width, y+height)
+	clipped := srcRect.Intersect(bounds)
+	if clipped.Empty() {
+		return dst
+	}
+	dstRect := clipped.Sub(srcRect.Min)
+	if i.paletted {
+		draw.Draw(dst.imgP, dstRect, i.imgP, clipped.Min, draw.Src)
+	} else {
+		draw.Draw(dst.img, dstRect, i.img, clipped.Min, draw.Src)
+	}
+	return dst
+}
+
+func (i *jsImage) Shift(x, y, x2, y2 int, h, v int, args ...any) *jsImage {
+	r := image.Rect(x, y, x2, y2).Intersect(i.image().Bounds())
+	if r.Empty() || (h == 0 && v == 0) {
+		return i
+	}
+	// calculate the overlapping source and destination regions...
+	src := r.Intersect(r.Sub(image.Pt(h, v)))
+	dst := src.Add(image.Pt(h, v))
+	if i.paletted {
+		img := i.imgP
+		if !src.Empty() {
+			for row := 0; row < src.Dy(); row++ {
+				y := row
+				if v > 0 {
+					y = src.Dy() - 1 - row
+				}
+				s := img.PixOffset(src.Min.X, src.Min.Y+y)
+				d := img.PixOffset(dst.Min.X, dst.Min.Y+y)
+				copy(img.Pix[d:d+src.Dx()], img.Pix[s:s+src.Dx()])
+			}
+		}
+	} else {
+		img := i.img
+		if !src.Empty() {
+			for row := 0; row < src.Dy(); row++ {
+				y := row
+				if v > 0 {
+					y = src.Dy() - 1 - row
+				}
+				s := img.PixOffset(src.Min.X, src.Min.Y+y)
+				d := img.PixOffset(dst.Min.X, dst.Min.Y+y)
+				length := src.Dx() * 4
+				copy(img.Pix[d:d+length], img.Pix[s:s+length])
+			}
+		}
+	}
+	if len(args) > 0 {
+		if fillColor, f := i.colorArg(args[0]); f {
+			// remaining exposed regions are filled with specified color...
+			fill := func(r image.Rectangle) {
+				if !r.Empty() {
+					if i.paletted {
+						draw.Draw(i.imgP, r, &image.Uniform{C: fillColor}, image.Point{}, draw.Src)
+					} else {
+						draw.Draw(i.img, r, &image.Uniform{C: fillColor}, image.Point{}, draw.Src)
+					}
+				}
+			}
+			if src.Empty() {
+				fill(r)
+			} else {
+				// fill the exposed top and bottom
+				fill(image.Rect(r.Min.X, r.Min.Y, r.Max.X, dst.Min.Y))
+				fill(image.Rect(r.Min.X, dst.Max.Y, r.Max.X, r.Max.Y))
+				// fill the exposed left and right
+				fill(image.Rect(r.Min.X, dst.Min.Y, dst.Min.X, dst.Max.Y))
+				fill(image.Rect(dst.Max.X, dst.Min.Y, r.Max.X, dst.Max.Y))
 			}
 		}
 	}
@@ -670,11 +772,64 @@ func (i *jsImage) FillEllipse(x, y, x2, y2 int, c any, args ...any) *jsImage {
 	return i
 }
 
+/*
 func (i *jsImage) DrawImage(x, y int, args ...any) *jsImage {
 	if len(args) > 0 {
 		if other, ok := args[0].(*jsImage); ok {
 			over := overArg(args, 1)
 			otherImg := other.image()
+			bounds := otherImg.Bounds()
+			for xp := range bounds.Dx() {
+				for yp := range bounds.Dy() {
+					c := otherImg.At(xp, yp)
+					i.setPixel(xp+x, yp+y, c, over)
+				}
+			}
+		}
+	}
+	return i
+}
+*/
+
+func (i *jsImage) DrawImage(x, y int, args ...any) *jsImage {
+	if len(args) > 0 {
+		if other, ok := args[0].(*jsImage); ok {
+			otherImg := other.image()
+			over := false
+			useX := false
+			var useWidth int
+			var useHeight int
+			var useScaling string
+			if len(args) > 1 {
+				a := args[1]
+				switch arg := a.(type) {
+				case bool:
+					over = arg
+				case map[string]any:
+					useX = true
+					ob := otherImg.Bounds()
+					opts := jsItemDecoder(arg)
+					useWidth = max(opts.integer("width", ob.Dx()), 0)
+					useHeight = max(opts.integer("height", ob.Dy()), 0)
+					if s, ok := opts.isString("scaling"); ok {
+						useScaling = s
+					}
+				}
+			}
+			if useX {
+				dst := image.NewRGBA(image.Rect(0, 0, useWidth, useHeight))
+				switch strings.ToLower(useScaling) {
+				case "nearestneighbor", "nearest-neighbor":
+					xdraw.NearestNeighbor.Scale(dst, dst.Bounds(), otherImg, otherImg.Bounds(), xdraw.Over, nil)
+				case "approx", "approxbilinear", "approx-bilinear", "approx-bi-linear":
+					xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), otherImg, otherImg.Bounds(), xdraw.Over, nil)
+				case "bilinear", "bi-linear":
+					xdraw.BiLinear.Scale(dst, dst.Bounds(), otherImg, otherImg.Bounds(), xdraw.Over, nil)
+				default:
+					xdraw.CatmullRom.Scale(dst, dst.Bounds(), otherImg, otherImg.Bounds(), xdraw.Over, nil)
+				}
+				otherImg = dst
+			}
 			bounds := otherImg.Bounds()
 			for xp := range bounds.Dx() {
 				for yp := range bounds.Dy() {

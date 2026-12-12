@@ -469,6 +469,11 @@ var contentShortCutsJsRef = content{
 			{{codeCopyable(`cellBorderColor([string])`)}, {"Gets, and optionally sets, the current cell border color.", "\nReturns: ", code(`string`), " - current cell border color (", code(`#rrggbb`), ")"}},
 			{{codeCopyable(`cellDeadColor([string])`)}, {"Gets, and optionally sets, the current cell dead color.", "\nReturns: ", code(`string`), " - current cell dead color (", code(`#rrggbb`), ")"}},
 			{{codeCopyable(`cellSize([int])`)}, {"Gets, and optionally sets, the grid cell size (pixels).", "\nReturns: ", code(`int`), " - cell size (1-100)"}},
+			{{codeCopyable(`changes()`)}, {
+				"Returns the number of cells that changed at the last step.",
+				" When running, this value is only updated periodically.",
+				"\nReturns: ", code(`int`),
+			}},
 			{{codeCopyable(`clear()`)}, {"Clears the current grid.", "\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`clearCollectedRules()`)}, {"Clears ", CollectedRules.link("collected rules"), ".",
 				"\nReturns: none (", code(`undefined`), ")"}},
@@ -488,7 +493,11 @@ var contentShortCutsJsRef = content{
 			{{codeCopyable(`gridHeight([int])`)}, {"Gets, and optionally sets, the current grid height.", "\nReturns: ", code(`int`), " - current grid height (3-99999)"}},
 			{{codeCopyable(`gridSize([int,int])`)}, {"Gets, and optionally sets, the current grid size (width X height).", "\nReturns: ", code(`string`), " - current grid size (", code(`"wXh"`), ")"}},
 			{{codeCopyable(`gridWidth([int])`)}, {"Gets, and optionally sets, the current grid width.", "\nReturns: ", code(`int`), " - current grid width (3-99999)"}},
-			{{codeCopyable(`heatMap([string])`)}, {"Gets, and optionally sets, the current heat map instrument.", "\nReturns: ", code(`string`), " (", code(`Activity`), "|", code(`Age`), "|", code(`Births`), "|", code(`Freshness`), "|", code(`Longevity`), "|", code(`Occupancy`), "|", code(`Phase Parity`), "|", code(`All`), " - ", code(`undefined`), " for no heat mapping)"}},
+			{{codeCopyable(`heatMap([string])`)}, {
+				"Gets, and optionally sets, the current heat map instrument.",
+				italic("\nNote: Setting the heat map when already enabled resets the heat mapping."),
+				"\nReturns: ", code(`string`), " (", code(`Activity`), "|", code(`Age`), "|", code(`Births`), "|", code(`Freshness`), "|", code(`Longevity`), "|", code(`Occupancy`), "|", code(`Phase Parity`), "|", code(`All`), " - ", code(`undefined`), " for no heat mapping)",
+			}},
 			{{codeCopyable(`heatMapColors([string...])`)}, {
 				"Sets the colors used for heat map images.",
 				"\nEach arg is a color in the format ", code(`"#rrggbb"`), ". The args must contain at least two valid colors - anything else resets heat map colors to defaults.",
@@ -507,6 +516,20 @@ var contentShortCutsJsRef = content{
 	"#6e0000", // dark red
 ]`},
 				}},
+			}},
+			{{codeCopyable(`heatMapImage(settings:object[,string])`)}, {
+				"Creates a heat map image from the specified ", code(`settings`), " - which can contain the following properties:",
+				indent{indent: 8, content: content{
+					codeBlock{code: `{
+	"cellSize": 1,
+	"borders": true|false,
+	"borderColor": "#ff0000",
+	"colors": ["#1e5aff", "#dc280a"] // must specify at least two
+}`},
+				}},
+				italic("(Omitted properties default to current settings)"),
+				"\nIf the current heat map type is ", code(`All`), ", use the second arg to specify which heat map type. (", code(`Activity`), "|", code(`Age`), "|", code(`Births`), "|", code(`Freshness`), "|", code(`Longevity`), "|", code(`Occupancy`), "|", code(`Phase Parity`), ")",
+				"\nReturns: ", code(`Image`), italic(" (see "), boldItalic("images"), italic(" reference below)."),
 			}},
 			{{codeCopyable(`heatMapReveal([string])`)}, {
 				"Reveals the current heat map in the UI.",
@@ -589,7 +612,11 @@ var contentShortCutsJsRef = content{
 			{{codeCopyable(`randomization([int])`)}, {"Gets, and optional sets, the current randomization setting.", "\nReturns: ", code(`int`), " - current randomization setting (0-100)"}},
 			{{codeCopyable(`randomize([int])`)}, {"Randomizes the current grid. The optional arg is the randomization (0-100) - if omitted, the current randomization setting is used.", "\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`randomizePopulation([int])`)}, {"Randomize the population of the current grid. The optional arg is the randomization (0-100) - if omitted, the current randomization setting is used.\n", italic("Note: This differs from "), code(`randomize()`), italic(" because that randomizes each cell in isolation - therefore it is not at all guaranteed that the final grid will have the specified % density. This function ensures that the overall grid density matches the specified randomization setting."), "\nReturns: none (", code(`undefined`), ")"}},
-			{{codeCopyable(`record([bool])`)}, {"Gets, and optionally sets, whether the record instrument is on.", "\nReturns: ", code(`bool`)}},
+			{{codeCopyable(`record([bool])`)}, {
+				"Gets, and optionally sets, whether the record instrument is on.",
+				italic("\nNote: Setting enabled when already enabled resets record instrument."),
+				"\nReturns: ", code(`bool`),
+			}},
 			{{codeCopyable(`recordInstrument()`)}, {
 				"Returns the ", code(`RecordInstrument`), " (or ", code(`undefined`), " if not enabled)",
 				recordInstrumentObject,
@@ -598,7 +625,9 @@ var contentShortCutsJsRef = content{
 				" If no arg is supplied, the current rule is removed.",
 				"\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`repeatDetect([bool])`)}, {
-				"Gets, and optionally sets, whether repeat detect instrument is on.", "\nReturns: ", code(`object`), " when repeat detect is enabled (or ", code(`undefined`), " when not enabled)",
+				"Gets, and optionally sets, whether repeat detect instrument is on.",
+				italic("\nNote: Setting enabled when already enabled resets repeat detect instrument."),
+				"\nReturns: ", code(`object`), " when repeat detect is enabled (or ", code(`undefined`), " when not enabled)",
 				expandable{indent: 10, rightMargin: 10, border: true, title: "object properties", content: content{
 					hanging{indent: 10, gap: 8, prefix: content{code(".Examined:int")}, content: "the number of steps examined"},
 					hanging{indent: 10, gap: 8, prefix: content{code(".FirstStep:int")}, content: "the first step of the repeat"},
@@ -637,6 +666,15 @@ var contentShortCutsJsRef = content{
 			}},
 			{{codeCopyable(`sleep([int])`)}, {"Sleeps for a given ", italic("ms"), " (millisecond) period. If the arg is omitted, sleeps for 1 second.", "\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`snapshot()`)}, {"Snapshots the current grid", "\nReturns: none (", code(`undefined`), ")"}},
+			{{codeCopyable(`statistics([bool])`)}, {
+				"Gets, and optionally sets, whether the statistics instrument is on.",
+				italic("\nNote: Setting enabled when already enabled resets statistics instrument."),
+				"\nReturns: ", code(`bool`),
+			}},
+			{{codeCopyable(`statisticsInstrument()`)}, {
+				"Returns the ", code(`StatisticsInstrument`), " (or ", code(`undefined`), " if not enabled)",
+				statisticsInstrumentObject,
+			}},
 			{{codeCopyable(`status([msg:string])`)}, {"Sets a status ", italic(`msg`), " in the ", StatusBar.link("statusbar"), ". If the ", italic(`msg`), " arg is omitted, the status message is cleared.", "\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`step()`)}, {"Performs a single simulation step on the current grid.", "\nReturns: ", code(`int`), " - the number of cells that changed state"}},
 			{{codeCopyable(`stepCount()`)}, {"Gets the current step count.", "\nReturns: ", code(`int`)}},
@@ -863,6 +901,11 @@ var imagesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: cont
 			},
 		},
 		rows: []tableRow{
+			{{codeCopyable(`Copy(x,y:int,width,height:int):Image`)}, {
+				"Copies the specified area to another image.",
+				"\nIf the ", code(`width`), " or ", code(`height`), " args are negative, the remaining width/height is used",
+				"\nReturns: ", code(`Image`),
+			}},
 			{{codeCopyable(`DrawImage(x,y:int,img:Image[,over:bool]):Image`)}, {
 				"Draws another image onto the image at the specified position.",
 				"\nThe optional ", code(`over`), " arg determines whether transparent colors are merged (defaults to false).",
@@ -924,6 +967,12 @@ var imagesRef = expandable{padding: 4, border: true, spaceBefore: 8, title: cont
 			{{codeCopyable(`Save(filename:string[,metadata:object]):bool`)}, {
 				"Save the image to the specified ", code(`filename`), " as a ", code(`png`), ".",
 				"\nReturns: ", code(`bool`), " - true if successful",
+			}},
+			{{codeCopyable(`Shift(x,y,x2,y2:int,h,v:int[,color:any]):Image`)}, {
+				"Shifts a specified region of the the image by the ", code(`h`), " (horizontal) and ", code(`v`), " (vertical) amount.",
+				" The ", code(`h`), " arg can be negative (left) or positive (right), ", code(`v`), " can be negative (up) or positive (down).",
+				"\nIf the optional ", code(`color`), " arg is specified, the exposed regions are filled with that color.",
+				"\nReturns: ", code(`Image`),
 			}},
 			{{codeCopyable(`Size():object`)}, {
 				"Returns the image size - as an object with properties ", code(`width`), " and ", code(`height`),
@@ -1243,6 +1292,21 @@ var recordInstrumentObject = expandable{indent: 10, rightMargin: 10, border: tru
 	hanging{indent: 10, prefix: content{codeCopyable(".Reset()")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Undo()")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Undos(n:int)")}},
+}}
+
+var statisticsInstrumentObject = expandable{indent: 10, rightMargin: 10, border: true, title: "StatisticsInstrument object", content: content{
+	"provides the following methods:",
+	hanging{indent: 10, prefix: content{codeCopyable(".Latest():StepStatistic")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".Since(stepNo:int):[]StepStatistic")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".Stats():[]StepStatistic")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".StepsCount():int")}},
+	"\nThe ", code(`StepStatistic`), " object has the following properties:",
+	hanging{indent: 10, prefix: content{codeCopyable("Births:int")}},
+	hanging{indent: 10, prefix: content{codeCopyable("Changes:int")}},
+	hanging{indent: 10, prefix: content{codeCopyable("Deaths:int")}},
+	hanging{indent: 10, prefix: content{codeCopyable("Population:int")}},
+	hanging{indent: 10, prefix: content{codeCopyable("Step:int")}},
+	hanging{indent: 10, prefix: content{codeCopyable("Timestamp:int"), italic(" (nanoseconds)")}},
 }}
 
 var repeatInstrumentObject = expandable{indent: 10, rightMargin: 10, border: true, title: "RepeatInstrument object", content: content{

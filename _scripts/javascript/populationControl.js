@@ -16,13 +16,15 @@ const varRandomization = varPrefix + "rand",
 const ctrlCurrent = "current",
     ctrlCurrentProgress = "currentProgress",
     ctrlCurrentPercent = "currentPercent",
+    ctrlCurrentChanges = "currentChanges",
+    ctrlCurrentChangesLabel = "ctrlCurrentChangesLabel",
     ctrlRandomization = "randomization",
     ctrlChanges = "changes",
     ctrlAdditions = "additions",
     ctrlCull = "cull",
     ctrlAdjacents = "adjacents",
-    showPruned = "show-pruned";
-
+    showPruned = "show-pruned",
+    showStepped = "show-stepped";
 
 function initial(name, def) {
     let result = parseInt(variable(name), 10);
@@ -103,7 +105,9 @@ const dialog = [
                 progressColor: cellAliveColor(),
                 when: (res, dlg) => {
                     // not really checking when to show - just using refresh to update
-                    updateCurrent(dlg);
+                    if (running()) {
+                        updateCurrent(dlg);
+                    }
                     return true;
                 }
             },
@@ -116,28 +120,69 @@ const dialog = [
     },
     {
         type: "group",
+        label: "Changes:",
+        horizontal: true,
+        when: (res, dlg) => {
+            if (running() || res[showStepped]) {
+                const size = gridWidth() * gridHeight();
+                const chgs = changes();
+                if (chgs === 0 && !res[showStepped]) {
+                    return false;
+                }
+                const perc = (chgs / size) * 100;
+                dlg.Set(ctrlCurrentChanges, perc);
+                dlg.Set(ctrlCurrentChangesLabel, perc.toFixed(4) + "%");
+                return true;
+            }
+            return false;
+        },
+        items: [
+            {
+                type: "progress",
+                name: ctrlCurrentChanges,
+                lineHeight: 1.0,
+                width: 12,
+                radius: 0,
+                color: cellDeadColor(),
+                progressColor: cellAliveColor()
+            },
+            {
+                type: "label",
+                name: ctrlCurrentChangesLabel,
+                label: "??.??%",
+            }
+        ]
+    },
+    {
+        type: "group",
         label: " ",
         horizontal: true,
+        gap: 4,
         items: [
             {
                 // the population may have changed outside the dialog - this button enables seeing that...
-                type: "button",
-                label: "Update",
+                type: "iconButton",
+                image: "refresh",
+                focusable: true,
+                border: true,
+                borderColor: "#000000",
+                borderThickness: 1,
+                padding: 2,
+                width: 24,
+                height: 24,
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     updateCurrent(dlg);
                 }
             },
             {
-                type: "button",
-                label: "Stop",
+                type: "iconButton",
+                image: "pause",
+                focusable: true,
+                width: 24,
+                height: 24,
                 when: (res, dlg) => {
-                    if (running()) {
-                        updateCurrent(dlg);
-                        dlg.Set(showPruned, false);
-                        return true;
-                    }
-                    return false;
+                    return running();
                 },
                 onClick: (res, dlg) => {
                     stop();
@@ -146,25 +191,35 @@ const dialog = [
                 }
             },
             {
-                type: "button",
-                label: "Run",
+                type: "iconButton",
+                image: "play",
+                focusable: true,
+                width: 24,
+                height: 24,
                 when: (res, dlg) => {
                     return !running();
                 },
                 onClick: (res, dlg) => {
                     updateCurrent(dlg);
                     dlg.Set(showPruned, false);
+                    dlg.Set(showStepped, false);
                     run();
                 }
             },
             {
-                type: "button",
-                label: "Step",
+                type: "iconButton",
+                image: "step",
+                name: "step",
+                focusable: true,
+                width: 24,
+                height: 24,
                 when: (res, dlg) => {
                     return !running();
                 },
                 onClick: (res, dlg) => {
+                    dlg.SetFocused("step");
                     step();
+                    dlg.Set(showStepped, true);
                     dlg.Set(showPruned, false);
                     updateCurrent(dlg);
                 }
@@ -195,6 +250,7 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomize(res[ctrlRandomization]);
+                    dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
             },
@@ -204,6 +260,7 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomizePopulation(res[ctrlRandomization]);
+                    dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
             }
@@ -229,6 +286,7 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomChanges(res[ctrlChanges]);
+                    dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
             }
@@ -254,6 +312,7 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomAdditions(res[ctrlAdditions]);
+                    dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
             }
@@ -279,6 +338,7 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomCull(res[ctrlCull]);
+                    dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
             }
@@ -311,6 +371,7 @@ const dialog = [
                     updateCurrent(dlg);
                     dlg.Set("pruned", "(Pruned "+formatNumber(wasPop - population())+")");
                     dlg.Set(showPruned, true);
+                    dlg.Set(showStepped, false);
                 }
             },
             {
