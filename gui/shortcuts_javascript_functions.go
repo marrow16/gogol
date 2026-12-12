@@ -419,6 +419,18 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		}
 		return nil, nil
 	},
+	"statistics": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
+		if len(args) > 0 {
+			c.setInstrumentationStatistics(args[0].ToBoolean())
+		}
+		return c.instrumentStatistics != nil, nil
+	},
+	"statisticsInstrument": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		if c.instrumentStatistics != nil {
+			return &StatisticsInstrumentWrapper{core: c}, nil
+		}
+		return nil, nil
+	},
 	"animationFormat": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		if len(args) > 0 {
 			val := args[0].ToString().String()
@@ -551,6 +563,69 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				hmt = logic.ActivityHeatMapper
 			}
 			return nil, c.saveNamedHeatMapImage(filename, hmt, metadata)
+		}
+		return nil, nil
+	},
+	"heatMapImage": func(c *Core, rt *goja.Runtime, args []goja.Value, basePath jsPath, _ bool) (any, error) {
+		if c.instrumentHeatMap != nil {
+			hm := c.instrumentHeatMap
+			all, isAll := hm.(*logic.AllHeatMapInstrument)
+			if isAll {
+				hm = all.Specific(logic.ActivityHeatMapper)
+			}
+			cfg := imaging.Config{
+				CellSize:    c.settings.CellSize,
+				Borders:     c.settings.CellBorders,
+				BorderColor: c.settings.CellBorderColor,
+			}
+			clrs := c.settings.HeatMapColors
+			if len(args) > 0 {
+				// first optional arg is config - inc colors
+				arg := args[0].Export()
+				if m, ok := arg.(map[string]any); ok {
+					opts := jsItemDecoder(m)
+					cfg.CellSize = max(opts.integer("cellSize", cfg.CellSize), 1)
+					cfg.Borders = opts.bool("borders", cfg.Borders)
+					if bc := opts.color("borderColor"); bc != nil {
+						cfg.BorderColor = *bc
+					}
+					if rcv, ok := opts["colors"]; ok {
+						if cvs, ok := rcv.([]any); ok && len(cvs) > 1 {
+							uclrs := make([]color.NRGBA, 0, len(cvs))
+							for _, rcv = range cvs {
+								switch v := rcv.(type) {
+								case string:
+									if clr, ok := parseColorAlpha(v); ok {
+										uclrs = append(uclrs, clr)
+									}
+								case *jsColor:
+									uclrs = append(uclrs, v.c)
+								}
+							}
+							if len(uclrs) > 1 {
+								clrs = uclrs
+							}
+						}
+					}
+				}
+				if isAll && len(args) > 1 {
+					// second optional arg is heat map type (in case all)
+					hmt := logic.HeatMapperTypeFrom(args[1].ToString().String())
+					if hmt == logic.AllHeatMapper || hmt == logic.NoHeatMapper {
+						hmt = logic.ActivityHeatMapper
+					}
+					hm = all.Specific(hmt)
+				}
+			}
+			img := imaging.HeatMap(hm, c.gridHolder.grid.Height(), c.gridHolder.grid.Width(), cfg, clrs)
+			return &jsImage{
+				jsi: &jsImages{
+					core:     core,
+					rt:       rt,
+					basePath: basePath,
+				},
+				img: img,
+			}, nil
 		}
 		return nil, nil
 	},
@@ -817,6 +892,12 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 	},
 	"running": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
 		return c.running, nil
+	},
+	"changes": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		return c.changes.Load(), nil
+	},
+	"hertz": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		return c.hertz.Load(), nil
 	},
 	"stop": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		c.stop()
@@ -1777,6 +1858,46 @@ func (r *RecordInstrumentWrapper) Undos(n int) {
 
 func (r *RecordInstrumentWrapper) Reset() {
 	r.core.setInstrumentationRecord(true)
+}
+
+type StatisticsInstrumentWrapper struct {
+	core *Core
+}
+
+func (s *StatisticsInstrumentWrapper) StepsCount() int {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.StepsCount()
+	}
+	return -1
+}
+
+func (s *StatisticsInstrumentWrapper) Latest() *logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		result := s.core.instrumentStatistics.Latest()
+		return &result
+	}
+	return nil
+}
+
+func (s *StatisticsInstrumentWrapper) Stats() []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.Stats()
+	}
+	return nil
+}
+
+func (s *StatisticsInstrumentWrapper) Since(stepNo uint64) []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		raw := s.core.instrumentStatistics.Stats()
+		if idx := slices.IndexFunc(raw, func(stat logic.StepStatistic) bool {
+			return stat.Step > stepNo
+		}); idx != -1 {
+			return raw[idx:]
+		} else {
+			return []logic.StepStatistic{}
+		}
+	}
+	return nil
 }
 
 type RepeatInstrumentWrapper struct {

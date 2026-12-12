@@ -80,7 +80,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 								}
 							case "focused":
 								if s, ok := v.(string); ok {
-									result.focused = s
+									result.setFocused = s
 								}
 							default:
 								result.setValues[k] = v
@@ -131,7 +131,7 @@ type shortcutPromptDialog struct {
 	labels           []string
 	hidden           map[string]bool
 	setValues        map[string]any
-	focused          string
+	setFocused       string
 	onTimerCallback  func(goja.FunctionCall) goja.Value
 	onTimerDuration  time.Duration
 	onTimer          *time.Timer
@@ -179,13 +179,13 @@ func (p *shortcutPromptDialog) Escape() {
 }
 
 func (p *shortcutPromptDialog) Layout(gtx layout.Context) layout.Dimensions {
-	if p.focused != "" {
+	if p.setFocused != "" {
 		for _, item := range p.items {
-			if ok := item.setFocused(gtx, p.focused); ok {
+			if ok := item.setFocused(gtx, p.setFocused); ok {
 				break
 			}
 		}
-		p.focused = ""
+		p.setFocused = ""
 	}
 	macro := op.Record(gtx.Ops)
 	dims := inset(8, 8, 8, 8, p.layoutDialog)(gtx)
@@ -301,6 +301,10 @@ type PromptDialogWrapper struct {
 	dlg  *shortcutPromptDialog
 }
 
+func (w *PromptDialogWrapper) Invalidate() {
+	window.Invalidate()
+}
+
 func (w *PromptDialogWrapper) Show(names ...string) {
 	w.dlg.mutex.Lock()
 	for _, name := range names {
@@ -404,7 +408,7 @@ func (w *PromptDialogWrapper) Clear(name string) {
 
 func (w *PromptDialogWrapper) SetFocused(name string) {
 	w.dlg.mutex.Lock()
-	w.dlg.focused = name
+	w.dlg.setFocused = name
 	w.dlg.mutex.Unlock()
 	window.Invalidate()
 }

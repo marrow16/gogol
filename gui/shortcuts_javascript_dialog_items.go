@@ -232,11 +232,20 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				img = it.image()
 			}
 			if img != nil {
+				padding := item.padding(0)
 				r := &dialogItemIconButton{
 					parent: parent,
 					whenFn: item.whenFunc(parent.core, rt),
 					name:   name,
-					button: controls.NewIconButton(img, 20).Focusable(item.bool("focusable", true)),
+					button: controls.NewIconButton(img, 20).
+						Focusable(item.bool("focusable", true)).
+						Border(
+							item.bool("border", false),
+							item.color("borderColor"),
+							unit.Dp(item.integer("borderThickness", 1)),
+							unit.Dp(item.integer("borderRadius", 3)),
+						).
+						Padding(padding.top, padding.left, padding.bottom, padding.right),
 					width:  unit.Dp(item.integer("width", 0)),
 					height: unit.Dp(item.integer("height", 0)),
 				}
@@ -529,15 +538,20 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				img = it.image()
 			}
 			if img != nil {
-				result = &dialogItemImage{
-					parent: parent,
-					whenFn: item.whenFunc(parent.core, rt),
-					name:   name,
-					image:  img,
-					width:  unit.Dp(item.integer("width", 0)),
-					height: unit.Dp(item.integer("height", 0)),
-					dpi:    item.bool("dpi", false),
+				r := &dialogItemImage{
+					parent:        parent,
+					whenFn:        item.whenFunc(parent.core, rt),
+					name:          name,
+					image:         img,
+					width:         unit.Dp(item.integer("width", 0)),
+					height:        unit.Dp(item.integer("height", 0)),
+					relWidth:      item.float("relWidth", 0),
+					relHeight:     item.float("relHeight", 0),
+					dpi:           item.bool("dpi", false),
+					proportionate: item.bool("proportionate", false),
 				}
+				r.onClick, _ = item.jsFunc("onClick")
+				result = r
 			}
 		}
 	}
@@ -578,7 +592,7 @@ func (i dialogItemCommon) SetFocused() {
 	if i.name != "" {
 		i.parent.mutex.Lock()
 		defer i.parent.mutex.Unlock()
-		i.parent.focused = i.name
+		i.parent.setFocused = i.name
 	}
 }
 
@@ -681,7 +695,7 @@ func (i *dialogItemString) response(response map[string]any) {
 	}
 }
 
-func (i *dialogItemString) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemString) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
 	if len(i.label) > 0 {
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
@@ -758,7 +772,7 @@ func (i *dialogItemInt) response(response map[string]any) {
 	}
 }
 
-func (i *dialogItemInt) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemInt) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
 	if len(i.label) > 0 {
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
@@ -3074,10 +3088,15 @@ func (i *dialogItemTabbed) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 
 type dialogItemImage struct {
 	dialogItemCommon
-	image  image.Image
-	width  unit.Dp
-	height unit.Dp
-	dpi    bool
+	image         image.Image
+	clickable     controls.Clickable
+	width         unit.Dp
+	height        unit.Dp
+	relWidth      float32
+	relHeight     float32
+	dpi           bool
+	proportionate bool
+	onClick       func(goja.FunctionCall) goja.Value
 }
 
 func (i *dialogItemImage) setFocused(gtx layout.Context, name string) bool {
@@ -3105,31 +3124,199 @@ func (i *dialogItemImage) get(name string) (any, bool) {
 	return nil, false
 }
 
+func (i *dialogItemImage) getControl(name string) (any, bool) {
+	return i, name == i.name
+}
+
 func (i *dialogItemImage) Image() image.Image {
 	return i.image
 }
 
-func (i *dialogItemImage) getControl(name string) (any, bool) {
-	return i, name == i.name
+func (i *dialogItemImage) SetImage(arg any) {
+	if img, ok := arg.(*jsImage); ok {
+		i.image = img.image()
+	}
+}
+
+func (i *dialogItemImage) Width(args ...any) int {
+	if len(args) > 0 {
+		var n unit.Dp
+		ok := true
+		switch v := args[0].(type) {
+		case int:
+			n = max(unit.Dp(v), 0)
+		case int64:
+			n = max(unit.Dp(v), 0)
+		case float32:
+			n = max(unit.Dp(v), 0)
+		case float64:
+			n = max(unit.Dp(v), 0)
+		case string:
+			if nn, err := strconv.ParseInt(v, 0, 32); err == nil {
+				n = unit.Dp(nn)
+			} else {
+				ok = false
+			}
+		default:
+			ok = false
+		}
+		if ok {
+			i.width = n
+		}
+	}
+	return int(i.width)
+}
+
+func (i *dialogItemImage) Height(args ...any) int {
+	if len(args) > 0 {
+		var n unit.Dp
+		ok := true
+		switch v := args[0].(type) {
+		case int:
+			n = max(unit.Dp(v), 0)
+		case int64:
+			n = max(unit.Dp(v), 0)
+		case float32:
+			n = max(unit.Dp(v), 0)
+		case float64:
+			n = max(unit.Dp(v), 0)
+		case string:
+			if nn, err := strconv.ParseInt(v, 0, 32); err == nil {
+				n = unit.Dp(nn)
+			} else {
+				ok = false
+			}
+		default:
+			ok = false
+		}
+		if ok {
+			i.height = n
+		}
+	}
+	return int(i.height)
+}
+
+func (i *dialogItemImage) RelWidth(args ...any) float32 {
+	if len(args) > 0 {
+		var n float32
+		ok := true
+		switch v := args[0].(type) {
+		case int:
+			n = max(float32(v), 0)
+		case int64:
+			n = max(float32(v), 0)
+		case float32:
+			n = max(v, 0)
+		case float64:
+			n = max(float32(v), 0)
+		case string:
+			if nn, err := strconv.ParseFloat(v, 32); err == nil {
+				n = float32(nn)
+			} else {
+				ok = false
+			}
+		default:
+			ok = false
+		}
+		if ok {
+			i.relWidth = n
+		}
+	}
+	return i.relWidth
+}
+
+func (i *dialogItemImage) RelHeight(args ...any) float32 {
+	if len(args) > 0 {
+		var n float32
+		ok := true
+		switch v := args[0].(type) {
+		case int:
+			n = max(float32(v), 0)
+		case int64:
+			n = max(float32(v), 0)
+		case float32:
+			n = max(v, 0)
+		case float64:
+			n = max(float32(v), 0)
+		case string:
+			if nn, err := strconv.ParseFloat(v, 32); err == nil {
+				n = float32(nn)
+			} else {
+				ok = false
+			}
+		default:
+			ok = false
+		}
+		if ok {
+			i.relHeight = n
+		}
+	}
+	return i.relHeight
 }
 
 func (i *dialogItemImage) response(_ map[string]any) {
 	// nothing to set
 }
 
-func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, txtDims image.Point, _ int) layout.Dimensions {
+func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, response map[string]any, txtDims image.Point, _ int) layout.Dimensions {
 	r := i.image.Bounds()
 	size := image.Point{X: r.Dx(), Y: r.Dy()}
 	if i.dpi {
 		size.X, size.Y = gtx.Dp(unit.Dp(size.X)), gtx.Dp(unit.Dp(size.Y))
 	}
+	if i.relWidth > 0 {
+		size.X = int(float32(txtDims.X) * i.relWidth)
+		if i.proportionate && i.relHeight <= 0 {
+			size.Y = int(float64(r.Dy()) * (float64(size.X) / float64(r.Dx())))
+		}
+	}
+	if i.relHeight > 0 {
+		size.Y = int(float32(txtDims.Y) * i.relHeight)
+		if i.proportionate && i.relWidth <= 0 {
+			size.X = int(float64(r.Dx()) * (float64(size.Y) / float64(r.Dy())))
+		}
+	}
 	if i.width > 0 {
 		size.X = gtx.Dp(i.width)
+		if i.proportionate && i.height <= 0 {
+			size.Y = int(float64(r.Dy()) * (float64(size.X) / float64(r.Dx())))
+		}
 	}
 	if i.height > 0 {
 		size.Y = gtx.Dp(i.height)
+		if i.proportionate && i.width <= 0 {
+			size.X = int(float64(r.Dx()) * (float64(size.Y) / float64(r.Dy())))
+		}
 	}
-	if size.X != r.Dx() || size.Y != r.Dy() {
+	switch {
+	case i.onClick != nil && (size.X != r.Dx() || size.Y != r.Dy()):
+		if i.clickable.Clicked(gtx) {
+			dlg.jsCall(i.onClick, response)
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return i.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			defer op.Affine(
+				f32.Affine2D{}.Scale(
+					f32.Point{X: 0, Y: 0},
+					f32.Point{X: float32(size.X) / float32(r.Dx()), Y: float32(size.Y) / float32(r.Dy())}),
+			).Push(gtx.Ops).Pop()
+			paint.NewImageOp(i.image).Add(gtx.Ops)
+			paint.PaintOp{}.Add(gtx.Ops)
+			return layout.Dimensions{Size: size}
+		})
+	case i.onClick != nil:
+		if i.clickable.Clicked(gtx) {
+			dlg.jsCall(i.onClick, response)
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return i.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			stack := clip.Rect{Max: size}.Push(gtx.Ops)
+			defer stack.Pop()
+			paint.NewImageOp(i.image).Add(gtx.Ops)
+			paint.PaintOp{}.Add(gtx.Ops)
+			return layout.Dimensions{Size: size}
+		})
+	case size.X != r.Dx() || size.Y != r.Dy():
 		defer op.Affine(
 			f32.Affine2D{}.Scale(
 				f32.Point{X: 0, Y: 0},
@@ -3138,12 +3325,13 @@ func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, 
 		paint.NewImageOp(i.image).Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 		return layout.Dimensions{Size: size}
+	default:
+		stack := clip.Rect{Max: size}.Push(gtx.Ops)
+		defer stack.Pop()
+		paint.NewImageOp(i.image).Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		return layout.Dimensions{Size: size}
 	}
-	stack := clip.Rect{Max: size}.Push(gtx.Ops)
-	defer stack.Pop()
-	paint.NewImageOp(i.image).Add(gtx.Ops)
-	paint.PaintOp{}.Add(gtx.Ops)
-	return layout.Dimensions{Size: size}
 }
 
 type jsItemDecoder map[string]any
