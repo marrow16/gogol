@@ -23,15 +23,17 @@ import (
 
 func newStatusBar(c *Core) *statusBar {
 	sb := &statusBar{
-		core:          c,
-		height:        30,
-		btnRotate:     controls.NewFlatButton(theme, "Rotate "+patterns.Rotate0.String()).Margin(layout.Inset{Top: 2, Bottom: 1}),
-		btnInterlace:  controls.NewFlatButton(theme, "Overlay").Margin(layout.Inset{Top: 2, Bottom: 1}),
-		btnModeCancel: controls.NewIconButton(icons.Close, -3),
-		btnCapture:    controls.NewFlatButton(theme, "Capture").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
-		btnFill:       controls.NewFlatButton(theme, "Fill").Margin(layout.Inset{Top: 2, Bottom: 1}),
-		btnClear:      controls.NewFlatButton(theme, "Clear").Margin(layout.Inset{Top: 2, Bottom: 1}),
-		btnPlace:      controls.NewFlatButton(theme, "Place").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
+		core:            c,
+		height:          30,
+		btnRotate:       controls.NewFlatButton(theme, "Rotate "+patterns.Rotate0.String()).Margin(layout.Inset{Top: 2, Bottom: 1}),
+		btnInterlace:    controls.NewFlatButton(theme, "Overlay").Margin(layout.Inset{Top: 2, Bottom: 1}),
+		btnModeCancel:   controls.NewIconButton(icons.Close, -3),
+		btnMenuCancel:   controls.NewIconButton(icons.Close, -3),
+		btnDialogCancel: controls.NewIconButton(icons.Close, -3),
+		btnCapture:      controls.NewFlatButton(theme, "Capture").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
+		btnFill:         controls.NewFlatButton(theme, "Fill").Margin(layout.Inset{Top: 2, Bottom: 1}),
+		btnClear:        controls.NewFlatButton(theme, "Clear").Margin(layout.Inset{Top: 2, Bottom: 1}),
+		btnPlace:        controls.NewFlatButton(theme, "Place").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
 	}
 	sb.buttonsStepping = []layout.FlexChild{
 		layout.Rigid(newStatusBarButton(sb.play, icons.Play).alt(
@@ -137,6 +139,8 @@ type statusBar struct {
 	btnRotate       *controls.FlatButton
 	btnInterlace    *controls.FlatButton
 	btnModeCancel   *controls.IconButton
+	btnMenuCancel   *controls.IconButton
+	btnDialogCancel *controls.IconButton
 	btnCapture      *controls.FlatButton
 	btnClear        *controls.FlatButton
 	btnFill         *controls.FlatButton
@@ -258,7 +262,7 @@ func (sb *statusBar) showPopups(gtx layout.Context) {
 		pgtx := gtx
 		pgtx.Constraints = layout.Constraints{Max: image.Point{X: sb.stepDims.Size.X - 16, Y: sb.top}}
 		macro := op.Record(gtx.Ops)
-		dims := sb.core.shortcutPromptMenu.Layout(pgtx)
+		dims := sb.core.shortcutPromptMenu.layout(pgtx)
 		call := macro.Stop()
 		stack := op.Offset(image.Point{X: 12, Y: sb.top - dims.Size.Y}).Push(gtx.Ops)
 		call.Add(gtx.Ops)
@@ -267,7 +271,7 @@ func (sb *statusBar) showPopups(gtx layout.Context) {
 		pgtx := gtx
 		pgtx.Constraints = layout.Constraints{Min: image.Point{X: sb.stepDims.Size.X - 16}, Max: image.Point{X: sb.stepDims.Size.X + sb.ruleDims.Size.X, Y: sb.top}}
 		macro := op.Record(gtx.Ops)
-		dims := sb.core.shortcutPromptDialog.Layout(pgtx)
+		dims := sb.core.shortcutPromptDialog.layout(pgtx)
 		call := macro.Stop()
 		stack := op.Offset(image.Point{X: 12, Y: sb.top - dims.Size.Y}).Push(gtx.Ops)
 		call.Add(gtx.Ops)
@@ -316,9 +320,21 @@ func (sb *statusBar) leftArea(gtx layout.Context) layout.FlexChild {
 			if sb.core.shortcutPrompt != nil {
 				return sb.inset(gtx, sb.core.shortcutPrompt.Layout)
 			} else if sb.core.shortcutPromptMenu != nil {
-				sb.stepDims = sb.insetLabel(gtx, sb.core.shortcutPromptMenu.prompt, text.Start)
+				if sb.btnMenuCancel.Clicked(gtx) {
+					sb.core.shortcutPromptMenu.escape()
+				}
+				return sb.inset(gtx, flexHorizontal(8,
+					rigid(sb.btnMenuCancel.Layout),
+					rigid(verticalCenter(label(sb.core.shortcutPromptMenu.prompt))),
+				))
 			} else if sb.core.shortcutPromptDialog != nil {
-				sb.stepDims = sb.insetLabel(gtx, sb.core.shortcutPromptDialog.prompt, text.Start)
+				if sb.btnDialogCancel.Clicked(gtx) {
+					sb.core.shortcutPromptDialog.escape()
+				}
+				return sb.inset(gtx, flexHorizontal(8,
+					rigid(sb.btnDialogCancel.Layout),
+					rigid(verticalCenter(label(sb.core.shortcutPromptDialog.prompt))),
+				))
 			} else {
 				st := sb.core.getShortcutsStatus()
 				sb.stepDims = sb.insetLabel(gtx, "Running Shortcut"+st, text.Start)

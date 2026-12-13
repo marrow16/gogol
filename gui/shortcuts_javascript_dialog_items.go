@@ -3505,8 +3505,7 @@ func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]
 						}
 					}
 				}()
-				wrapper := rt.ToValue(&PromptDialogWrapper{core: dlg.core, dlg: dlg})
-				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{rt.ToValue(data), wrapper}})
+				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{rt.ToValue(data), dlg.wrapper}})
 				return val.ToBoolean()
 			}
 		case string:

@@ -57,6 +57,7 @@ func newShortcutPromptMenu(c *Core, rt *goja.Runtime, prompt string, selected in
 	}
 	result.listStyle = material.List(theme, &result.list)
 	result.listStyle.AnchorStrategy = material.Overlay
+	result.wrapper = rt.ToValue(result)
 	return result, nil
 }
 
@@ -78,6 +79,7 @@ func cleanOptions(s []string) []string {
 
 type shortcutPromptMenu struct {
 	core             *Core
+	wrapper          goja.Value
 	reply            chan int
 	prompt           string
 	selected         int
@@ -91,11 +93,11 @@ type shortcutPromptMenu struct {
 	rt               *goja.Runtime
 }
 
-func (p *shortcutPromptMenu) wait() int {
+func (m *shortcutPromptMenu) wait() int {
 	for {
 		select {
-		case reply, ok := <-p.reply:
-			p.core.shortcutPromptMenu = nil
+		case reply, ok := <-m.reply:
+			m.core.shortcutPromptMenu = nil
 			if ok {
 				return reply
 			}
@@ -104,11 +106,11 @@ func (p *shortcutPromptMenu) wait() int {
 	}
 }
 
-func (p *shortcutPromptMenu) Escape() {
-	p.reply <- -1
+func (m *shortcutPromptMenu) escape() {
+	m.reply <- -1
 }
 
-func (p *shortcutPromptMenu) Layout(gtx layout.Context) layout.Dimensions {
+func (m *shortcutPromptMenu) layout(gtx layout.Context) layout.Dimensions {
 	for {
 		ev, ok := gtx.Event(
 			key.Filter{Name: key.NameReturn},
@@ -122,36 +124,36 @@ func (p *shortcutPromptMenu) Layout(gtx layout.Context) layout.Dimensions {
 			break
 		}
 		if kev, ok := ev.(key.Event); ok && kev.State == key.Press {
-			wasSelected := p.selected
+			wasSelected := m.selected
 			switch kev.Name {
 			case key.NameEnter, key.NameReturn, key.NameSpace:
-				p.changed()
-				p.reply <- p.selected
+				m.changed()
+				m.reply <- m.selected
 			case key.NameUpArrow:
-				p.selected--
-				if p.selected < 0 {
-					p.selected = len(p.options) - 1
+				m.selected--
+				if m.selected < 0 {
+					m.selected = len(m.options) - 1
 				}
 			case key.NameDownArrow:
-				p.selected++
-				if p.selected >= len(p.options) {
-					p.selected = 0
+				m.selected++
+				if m.selected >= len(m.options) {
+					m.selected = 0
 				}
 			case key.NameHome:
-				p.selected = 0
+				m.selected = 0
 			case key.NameEnd:
-				p.selected = len(p.options) - 1
+				m.selected = len(m.options) - 1
 			}
-			if p.selected != wasSelected {
-				p.changed()
+			if m.selected != wasSelected {
+				m.changed()
 			}
 		}
 	}
 	macro := op.Record(gtx.Ops)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	itemHt := measureText(gtx, "Xy").Size.Y
-	dims := p.listStyle.Layout(gtx, p.length, func(gtx layout.Context, index int) layout.Dimensions {
-		idx := p.itemIndices[index]
+	dims := m.listStyle.Layout(gtx, m.length, func(gtx layout.Context, index int) layout.Dimensions {
+		idx := m.itemIndices[index]
 		if idx == -1 {
 			// separator...
 			dims := measureText(gtx, "-")
@@ -160,17 +162,17 @@ func (p *shortcutPromptMenu) Layout(gtx layout.Context) layout.Dimensions {
 			paint.FillShape(gtx.Ops, borderColor, clip.Rect{Min: image.Point{X: 0, Y: dims.Size.Y / 2}, Max: image.Point{X: dims.Size.X, Y: (dims.Size.Y / 2) + 1}}.Op())
 			return dims
 		}
-		if p.optionClicks[idx].Clicked(gtx) {
-			p.selected = idx
-			p.changed()
-			p.reply <- idx
+		if m.optionClicks[idx].Clicked(gtx) {
+			m.selected = idx
+			m.changed()
+			m.reply <- idx
 		}
-		if idx == p.selected {
+		if idx == m.selected {
 			paint.FillShape(gtx.Ops, selectedFocusedColor, clip.Rect{Max: image.Point{X: gtx.Constraints.Max.X, Y: itemHt}}.Op())
-		} else if p.optionClicks[idx].Hovered() {
+		} else if m.optionClicks[idx].Hovered() {
 			paint.FillShape(gtx.Ops, hoverColor, clip.Rect{Max: image.Point{X: gtx.Constraints.Max.X, Y: itemHt}}.Op())
 		}
-		return p.optionClicks[idx].Layout(gtx, inset(0, 0, 3, 3, label(p.options[idx])))
+		return m.optionClicks[idx].Layout(gtx, inset(0, 0, 3, 3, label(m.options[idx])))
 	})
 	call := macro.Stop()
 	paint.FillShape(gtx.Ops, backgroundColor, clip.Rect{Max: dims.Size}.Op())
@@ -179,63 +181,57 @@ func (p *shortcutPromptMenu) Layout(gtx layout.Context) layout.Dimensions {
 	return dims
 }
 
-func (p *shortcutPromptMenu) changed() {
+func (m *shortcutPromptMenu) changed() {
 	defer func() {
 		if r := recover(); r != nil {
-			if p.core.shortcutErrorLogger != nil {
-				p.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
+			if m.core.shortcutErrorLogger != nil {
+				m.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
 			}
 		}
 	}()
-	if p.onChangeCallback != nil {
-		wrapper := p.rt.ToValue(&PromptMenuWrapper{core: p.core, menu: p})
-		p.onChangeCallback(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{
-			p.rt.ToValue(p.selected),
-			p.rt.ToValue(p.options[p.selected]),
-			wrapper,
+	if m.onChangeCallback != nil {
+		m.onChangeCallback(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{
+			m.rt.ToValue(m.selected),
+			m.rt.ToValue(m.options[m.selected]),
+			m.wrapper,
 		}})
 	}
 }
 
-type PromptMenuWrapper struct {
-	core *Core
-	menu *shortcutPromptMenu
+func (m *shortcutPromptMenu) Selected() int {
+	return m.selected
 }
 
-func (w *PromptMenuWrapper) Selected() int {
-	return w.menu.selected
-}
-
-func (w *PromptMenuWrapper) Select(i int) {
-	if i >= 0 && i < len(w.menu.options) {
-		w.menu.selected = i
+func (m *shortcutPromptMenu) Select(i int) {
+	if i >= 0 && i < len(m.options) {
+		m.selected = i
 	}
 }
 
-func (w *PromptMenuWrapper) OnChange(args ...any) *PromptMenuWrapper {
+func (m *shortcutPromptMenu) OnChange(args ...any) any {
 	if len(args) > 0 {
 		switch vt := args[0].(type) {
 		case nil:
-			w.menu.onChangeCallback = nil
+			m.onChangeCallback = nil
 		case func(goja.FunctionCall) goja.Value:
-			w.menu.onChangeCallback = vt
+			m.onChangeCallback = vt
 		}
 	}
-	return w
+	return m.wrapper
 }
 
-func (w *PromptMenuWrapper) Activate() any {
-	if !w.core.javascriptPromptsActive() {
+func (m *shortcutPromptMenu) Activate() any {
+	if !m.core.javascriptPromptsActive() {
 		if !core.shortcutRunning {
-			w.menu.rt.Interrupt(nil)
+			m.rt.Interrupt(nil)
 			return nil
 		}
-		w.core.shortcutPromptMenu = w.menu
+		m.core.shortcutPromptMenu = m
 		window.Invalidate()
-		reply := w.menu.wait()
+		reply := m.wait()
 		return reply
-	} else if w.core.shortcutErrorLogger != nil {
-		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(w.menu.rt, ".Activate()")...)
+	} else if m.core.shortcutErrorLogger != nil {
+		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(m.rt, ".Activate()")...)
 	}
 	return nil
 }

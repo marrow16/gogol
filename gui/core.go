@@ -258,9 +258,9 @@ func (c *Core) handleKeys(gtx layout.Context) {
 				case key.NameEscape:
 					switch {
 					case c.shortcutRunning && c.shortcutPromptMenu != nil:
-						c.shortcutPromptMenu.Escape()
+						c.shortcutPromptMenu.escape()
 					case c.shortcutRunning && c.shortcutPromptDialog != nil:
-						c.shortcutPromptDialog.Escape()
+						c.shortcutPromptDialog.escape()
 					case c.shortcutRunning && c.shortcutPrompt != nil:
 						c.shortcutPrompt.Escape()
 					default:
