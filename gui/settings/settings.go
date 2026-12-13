@@ -134,6 +134,7 @@ type Settings struct {
 	RepeatDetection     bool
 	HeatMappingType     string
 	HeatMappingHalfLife float32
+	Statistics          bool
 	Shortcuts           map[string][]string
 	ShortcutVariables   *Variables
 	ExportImage         bool
@@ -203,6 +204,7 @@ func (s *Settings) Save(grid *logic.Grid, zoom float32) {
 				RepeatDetection:     s.RepeatDetection,
 				HeatMappingType:     s.HeatMappingType,
 				HeatMappingHalfLife: s.HeatMappingHalfLife,
+				Statistics:          s.Statistics,
 				Shortcuts:           s.Shortcuts,
 				ShortcutVariables:   s.ShortcutVariables.Clone(),
 				ExportImage:         s.ExportImage,
@@ -389,6 +391,7 @@ func (s *Settings) fromPrefs(p prefs) {
 	s.Recording = p.Recording
 	s.RepeatDetection = p.RepeatDetection
 	s.HeatMappingType = p.HeatMappingType
+	s.Statistics = p.Statistics
 	s.KeepCellsOnResize = p.KeepCellsOnResize
 	if p.HeatMappingHalfLife > 0.5 && p.HeatMappingHalfLife < 1.0 {
 		s.HeatMappingHalfLife = p.HeatMappingHalfLife
@@ -491,6 +494,7 @@ type prefs struct {
 	RepeatDetection     bool                `json:"repeat_detection"`
 	HeatMappingType     string              `json:"heat_mapping_type"`
 	HeatMappingHalfLife float32             `json:"heat_mapping_half_life"`
+	Statistics          bool                `json:"statistics"`
 	Shortcuts           map[string][]string `json:"shortcuts"`
 	ShortcutVariables   map[string]string   `json:"shortcut_variables,omitempty"`
 	ExportImage         bool                `json:"export_image"`

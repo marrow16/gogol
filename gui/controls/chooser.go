@@ -139,15 +139,9 @@ func (i *Chooser[T]) Layout(gtx layout.Context) layout.Dimensions {
 		bw := 0
 		dims := layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Gap: 10, Axis: layout.Horizontal}.Layout(gtx,
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					maxChWd := measureText(gtx, i.theme, "\u2003")
-					maxWidth := maxChWd.Size.X * i.maxWidth
-					if maxWidth < gtx.Constraints.Max.X {
-						gtx.Constraints.Max.X = maxWidth
-					}
-					if gtx.Constraints.Min.X > gtx.Constraints.Max.X {
-						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					}
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					maxWidth := measureText(gtx, i.theme, "\u2003").Size.X * i.maxWidth
+					gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxWidth, maxWidth
 					return i.editorStyle.Layout(gtx)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {

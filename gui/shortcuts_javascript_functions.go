@@ -19,6 +19,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -419,6 +420,18 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		}
 		return nil, nil
 	},
+	"statistics": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
+		if len(args) > 0 {
+			c.setInstrumentationStatistics(args[0].ToBoolean())
+		}
+		return c.instrumentStatistics != nil, nil
+	},
+	"statisticsInstrument": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		if c.instrumentStatistics != nil {
+			return &StatisticsInstrumentWrapper{core: c}, nil
+		}
+		return nil, nil
+	},
 	"animationFormat": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		if len(args) > 0 {
 			val := args[0].ToString().String()
@@ -551,6 +564,69 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				hmt = logic.ActivityHeatMapper
 			}
 			return nil, c.saveNamedHeatMapImage(filename, hmt, metadata)
+		}
+		return nil, nil
+	},
+	"heatMapImage": func(c *Core, rt *goja.Runtime, args []goja.Value, basePath jsPath, _ bool) (any, error) {
+		if c.instrumentHeatMap != nil {
+			hm := c.instrumentHeatMap
+			all, isAll := hm.(*logic.AllHeatMapInstrument)
+			if isAll {
+				hm = all.Specific(logic.ActivityHeatMapper)
+			}
+			cfg := imaging.Config{
+				CellSize:    c.settings.CellSize,
+				Borders:     c.settings.CellBorders,
+				BorderColor: c.settings.CellBorderColor,
+			}
+			clrs := c.settings.HeatMapColors
+			if len(args) > 0 {
+				// first optional arg is config - inc colors
+				arg := args[0].Export()
+				if m, ok := arg.(map[string]any); ok {
+					opts := jsItemDecoder(m)
+					cfg.CellSize = max(opts.integer("cellSize", cfg.CellSize), 1)
+					cfg.Borders = opts.bool("borders", cfg.Borders)
+					if bc := opts.color("borderColor"); bc != nil {
+						cfg.BorderColor = *bc
+					}
+					if rcv, ok := opts["colors"]; ok {
+						if cvs, ok := rcv.([]any); ok && len(cvs) > 1 {
+							uclrs := make([]color.NRGBA, 0, len(cvs))
+							for _, rcv = range cvs {
+								switch v := rcv.(type) {
+								case string:
+									if clr, ok := parseColorAlpha(v); ok {
+										uclrs = append(uclrs, clr)
+									}
+								case *jsColor:
+									uclrs = append(uclrs, v.c)
+								}
+							}
+							if len(uclrs) > 1 {
+								clrs = uclrs
+							}
+						}
+					}
+				}
+				if isAll && len(args) > 1 {
+					// second optional arg is heat map type (in case all)
+					hmt := logic.HeatMapperTypeFrom(args[1].ToString().String())
+					if hmt == logic.AllHeatMapper || hmt == logic.NoHeatMapper {
+						hmt = logic.ActivityHeatMapper
+					}
+					hm = all.Specific(hmt)
+				}
+			}
+			img := imaging.HeatMap(hm, c.gridHolder.grid.Height(), c.gridHolder.grid.Width(), cfg, clrs)
+			return &jsImage{
+				jsi: &jsImages{
+					core:     core,
+					rt:       rt,
+					basePath: basePath,
+				},
+				img: img,
+			}, nil
 		}
 		return nil, nil
 	},
@@ -817,6 +893,12 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 	},
 	"running": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
 		return c.running, nil
+	},
+	"changes": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		return c.changes.Load(), nil
+	},
+	"hertz": func(c *Core, _ *goja.Runtime, _ []goja.Value, _ jsPath, _ bool) (any, error) {
+		return c.hertz.Load(), nil
 	},
 	"stop": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		c.stop()
@@ -1341,7 +1423,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				var menu *shortcutPromptMenu
 				if menu, err = newShortcutPromptMenu(c, rt, prompt, selected, callback, options...); menu != nil {
 					if constructor {
-						return &PromptMenuWrapper{core: c, menu: menu}, nil
+						return menu, nil
 					}
 					c.shortcutPromptMenu = menu
 					window.Invalidate()
@@ -1361,7 +1443,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				var dlg *shortcutPromptDialog
 				if dlg, err = newShortcutPromptDialog(c, rt, basePath, prompt, def); dlg != nil {
 					if constructor {
-						return &PromptDialogWrapper{core: c, dlg: dlg}, err
+						return dlg, err
 					}
 					c.shortcutPromptDialog = dlg
 					window.Invalidate()
@@ -1444,7 +1526,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 	"console.log": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		switch {
 		case len(args) == 1:
-			msg := fmt.Sprintf("%+v\n", args[0].Export())
+			msg := consoleFormat(args[0].Export())
 			_, _ = c.shortcutLogger.Write([]byte(msg))
 		case len(args) > 1:
 			var sb strings.Builder
@@ -1452,7 +1534,7 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%+v", arg.Export()))
+				sb.WriteString(consoleFormat(arg.Export()))
 			}
 			sb.WriteString("\n")
 			_, _ = c.shortcutLogger.Write([]byte(sb.String()))
@@ -1463,14 +1545,14 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		var err error
 		switch {
 		case len(args) == 1:
-			err = fmt.Errorf("%+v", args[0])
+			err = errors.New(consoleFormat(args[0].Export()))
 		case len(args) > 1:
 			var sb strings.Builder
 			for _, arg := range args {
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%+v", arg))
+				sb.WriteString(consoleFormat(arg.Export()))
 			}
 			err = errors.New(sb.String())
 		}
@@ -1481,14 +1563,14 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		var msg string
 		switch {
 		case len(args) == 1:
-			msg = fmt.Sprintf("%+v", args[0].Export())
+			msg = consoleFormat(args[0].Export())
 		case len(args) > 1:
 			var sb strings.Builder
 			for _, arg := range args {
 				if sb.Len() > 0 {
 					sb.WriteString(" ")
 				}
-				sb.WriteString(fmt.Sprintf("%+v", arg.Export()))
+				sb.WriteString(consoleFormat(arg.Export()))
 			}
 			msg = sb.String()
 		}
@@ -1715,6 +1797,55 @@ var jsConstructors = map[string]string{
 	"promptMenu":   "Menu",
 }
 
+func consoleFormat(v any) string {
+	switch vt := v.(type) {
+	case nil:
+		return "null"
+	case string:
+		return fmt.Sprintf("%q", vt)
+	case bool, int, int64, float32, float64:
+		return fmt.Sprintf("%v", v)
+	case map[string]any:
+		keys := make([]string, 0, len(vt))
+		for k := range vt {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		items := make([]string, len(vt))
+		for i, k := range keys {
+			items[i] = k + ":" + consoleFormat(vt[k])
+		}
+		return "{" + strings.Join(items, ", ") + "}"
+	case []any:
+		items := make([]string, len(vt))
+		for i, vv := range vt {
+			items[i] = consoleFormat(vv)
+		}
+		return "[" + strings.Join(items, ", ") + "]"
+	default:
+		rv := reflect.ValueOf(v)
+		for rv.Kind() == reflect.Pointer {
+			if rv.IsNil() {
+				return "null"
+			}
+			rv = rv.Elem()
+		}
+		if rv.Kind() == reflect.Struct {
+			rt := rv.Type()
+			var fields []string
+			for i := 0; i < rv.NumField(); i++ {
+				field := rt.Field(i)
+				if !field.IsExported() {
+					continue
+				}
+				fields = append(fields, field.Name+":"+consoleFormat(rv.Field(i).Interface()))
+			}
+			return "{" + strings.Join(fields, ", ") + "}"
+		}
+	}
+	return fmt.Sprintf("%v", v)
+}
+
 type RecordInstrumentWrapper struct {
 	core *Core
 }
@@ -1777,6 +1908,46 @@ func (r *RecordInstrumentWrapper) Undos(n int) {
 
 func (r *RecordInstrumentWrapper) Reset() {
 	r.core.setInstrumentationRecord(true)
+}
+
+type StatisticsInstrumentWrapper struct {
+	core *Core
+}
+
+func (s *StatisticsInstrumentWrapper) StepsCount() int {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.StepsCount()
+	}
+	return -1
+}
+
+func (s *StatisticsInstrumentWrapper) Latest() *logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		result := s.core.instrumentStatistics.Latest()
+		return &result
+	}
+	return nil
+}
+
+func (s *StatisticsInstrumentWrapper) Stats() []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.Stats()
+	}
+	return nil
+}
+
+func (s *StatisticsInstrumentWrapper) Since(stepNo uint64) []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		raw := s.core.instrumentStatistics.Stats()
+		if idx := slices.IndexFunc(raw, func(stat logic.StepStatistic) bool {
+			return stat.Step > stepNo
+		}); idx != -1 {
+			return raw[idx:]
+		} else {
+			return []logic.StepStatistic{}
+		}
+	}
+	return nil
 }
 
 type RepeatInstrumentWrapper struct {

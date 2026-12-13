@@ -68,6 +68,9 @@ func NewCore(s *settings.Settings) (*Core, error) {
 		core.heatMapperType = logic.HeatMapperTypeFrom(s.HeatMappingType)
 		core.instrumentHeatMap = core.heatMapperType.New(core.gridHolder.grid, s.HeatMappingHalfLife)
 	}
+	if s.Statistics {
+		core.instrumentStatistics = logic.NewStatisticsInstrument(core.gridHolder.grid)
+	}
 	core.updateInstrumentation()
 	return core, err
 }
@@ -116,12 +119,13 @@ type Core struct {
 	snapshots     []patterns.Pattern
 	snapshotsStep []uint64
 
-	instrumentRepeat   *logic.RepeatInstrument
-	instrumentRecord   *logic.RecordInstrument
-	instrumentHeatMap  logic.HeatMap
-	heatMapperType     logic.HeatMapperType
-	showHeatMapperType logic.HeatMapperType
-	instrumentation    logic.CompositeInstrument
+	instrumentRepeat     *logic.RepeatInstrument
+	instrumentRecord     *logic.RecordInstrument
+	instrumentHeatMap    logic.HeatMap
+	heatMapperType       logic.HeatMapperType
+	showHeatMapperType   logic.HeatMapperType
+	instrumentStatistics *logic.StatisticsInstrument
+	instrumentation      logic.CompositeInstrument
 
 	shortcutMutex        sync.RWMutex
 	shortcutRunning      bool
@@ -151,6 +155,7 @@ func (c *Core) Run(w *app.Window) error {
 			c.settings.Recording = c.instrumentRecord != nil
 			c.settings.RepeatDetection = c.instrumentRepeat != nil
 			c.settings.HeatMappingType = c.heatMapperType.String()
+			c.settings.Statistics = c.instrumentStatistics != nil
 			c.settings.Save(c.gridHolder.grid, c.gridHolder.zoom)
 			return e.Err
 		case app.FrameEvent:
@@ -253,9 +258,9 @@ func (c *Core) handleKeys(gtx layout.Context) {
 				case key.NameEscape:
 					switch {
 					case c.shortcutRunning && c.shortcutPromptMenu != nil:
-						c.shortcutPromptMenu.Escape()
+						c.shortcutPromptMenu.escape()
 					case c.shortcutRunning && c.shortcutPromptDialog != nil:
-						c.shortcutPromptDialog.Escape()
+						c.shortcutPromptDialog.escape()
 					case c.shortcutRunning && c.shortcutPrompt != nil:
 						c.shortcutPrompt.Escape()
 					default:

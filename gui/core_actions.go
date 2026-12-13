@@ -170,7 +170,17 @@ func (c *Core) step() int {
 	c.clearMode()
 	defer c.mutex.Unlock()
 	c.stopRunning()
+	c.hertz.Store(0)
+	startStep := c.gridHolder.grid.StepCount.Load()
+	start := time.Now()
 	_, changes := c.gridHolder.grid.StepWithInstrumentation(c.instrumentation)
+	elapsed := time.Since(start)
+	steps := c.gridHolder.grid.StepCount.Load() - startStep
+	if steps > 0 {
+		c.hertz.Store(uint64(float64(steps) / elapsed.Seconds()))
+	} else {
+		c.hertz.Store(0)
+	}
 	c.changes.Store(int64(changes))
 	window.Invalidate()
 	return changes
@@ -192,8 +202,19 @@ func (c *Core) stepAhead() {
 			c.snapshots = append(c.snapshots, pattern)
 		}
 	}
+	c.hertz.Store(0)
+	c.changes.Store(0)
 	go func() {
+		startStep := c.gridHolder.grid.StepCount.Load()
+		start := time.Now()
 		_, changes := c.gridHolder.grid.StepAheadWithInstrumentation(c.settings.StepAheadBy, c.instrumentation)
+		elapsed := time.Since(start)
+		steps := c.gridHolder.grid.StepCount.Load() - startStep
+		if steps > 0 {
+			c.hertz.Store(uint64(float64(steps) / elapsed.Seconds()))
+		} else {
+			c.hertz.Store(0)
+		}
 		c.changes.Store(int64(changes))
 		c.gridHolder.grid.Draw()
 		window.Invalidate()
@@ -779,6 +800,16 @@ func (c *Core) setInstrumentationRecord(on bool) {
 	c.updateInstrumentation()
 }
 
+func (c *Core) setInstrumentationStatistics(on bool) {
+	c.stop()
+	if on {
+		c.instrumentStatistics = logic.NewStatisticsInstrument(c.gridHolder.grid)
+	} else {
+		c.instrumentStatistics = nil
+	}
+	c.updateInstrumentation()
+}
+
 func (c *Core) setInstrumentationHeatMapper(hmt logic.HeatMapperType) {
 	c.stop()
 	c.heatMapperType = hmt
@@ -927,6 +958,9 @@ func (c *Core) updateInstrumentation() {
 	if c.instrumentHeatMap != nil {
 		c.instrumentation = append(c.instrumentation, c.instrumentHeatMap.(logic.DualUseInstrumentation))
 	}
+	if c.instrumentStatistics != nil {
+		c.instrumentation = append(c.instrumentation, c.instrumentStatistics)
+	}
 }
 
 func (c *Core) resetInstrumentation() {
@@ -935,6 +969,9 @@ func (c *Core) resetInstrumentation() {
 	}
 	if c.instrumentRecord != nil {
 		c.instrumentRecord = logic.NewRecordInstrument(c.gridHolder.grid)
+	}
+	if c.instrumentStatistics != nil {
+		c.instrumentStatistics = logic.NewStatisticsInstrument(c.gridHolder.grid)
 	}
 	c.instrumentHeatMap = c.heatMapperType.New(c.gridHolder.grid, c.settings.HeatMappingHalfLife)
 	c.updateInstrumentation()

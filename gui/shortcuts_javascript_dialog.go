@@ -80,7 +80,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 								}
 							case "focused":
 								if s, ok := v.(string); ok {
-									result.focused = s
+									result.setFocused = s
 								}
 							default:
 								result.setValues[k] = v
@@ -104,6 +104,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 	}
 	result.btnOk = controls.NewButton(theme, okLabel)
 	result.btnCancel = controls.NewButton(theme, cancelLabel)
+	result.wrapper = rt.ToValue(result)
 	if initFunc != nil {
 		response := make(map[string]any)
 		maps.Copy(response, result.setValues)
@@ -118,6 +119,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 type shortcutPromptDialog struct {
 	core             *Core
 	rt               *goja.Runtime
+	wrapper          goja.Value
 	basePath         jsPath
 	onChangeCallback func(goja.FunctionCall) goja.Value
 	reply            chan map[string]any
@@ -131,7 +133,7 @@ type shortcutPromptDialog struct {
 	labels           []string
 	hidden           map[string]bool
 	setValues        map[string]any
-	focused          string
+	setFocused       string
 	onTimerCallback  func(goja.FunctionCall) goja.Value
 	onTimerDuration  time.Duration
 	onTimer          *time.Timer
@@ -139,22 +141,22 @@ type shortcutPromptDialog struct {
 	mutex            sync.RWMutex
 }
 
-func (p *shortcutPromptDialog) copySetValues() map[string]any {
-	p.mutex.RLock()
-	result := make(map[string]any, len(p.setValues))
-	maps.Copy(result, p.setValues)
-	p.mutex.RUnlock()
+func (d *shortcutPromptDialog) copySetValues() map[string]any {
+	d.mutex.RLock()
+	result := make(map[string]any, len(d.setValues))
+	maps.Copy(result, d.setValues)
+	d.mutex.RUnlock()
 	return result
 }
 
-func (p *shortcutPromptDialog) wait() map[string]any {
-	p.showing = true
-	p.scheduleTimer()
+func (d *shortcutPromptDialog) wait() map[string]any {
+	d.showing = true
+	d.scheduleTimer()
 	for {
 		select {
-		case reply, ok := <-p.reply:
-			p.showing = false
-			p.core.shortcutPromptDialog = nil
+		case reply, ok := <-d.reply:
+			d.showing = false
+			d.core.shortcutPromptDialog = nil
 			if ok {
 				return reply
 			}
@@ -163,32 +165,32 @@ func (p *shortcutPromptDialog) wait() map[string]any {
 	}
 }
 
-func (p *shortcutPromptDialog) scheduleTimer() {
-	if p.onTimerCallback != nil && p.core.shortcutPromptDialog == p && p.showing {
-		p.onTimer = time.AfterFunc(p.onTimerDuration, func() {
-			if p.onTimerCallback != nil && p.core.shortcutPromptDialog == p && p.showing {
-				p.jsCall(p.onTimerCallback, map[string]any{})
-				p.scheduleTimer()
+func (d *shortcutPromptDialog) scheduleTimer() {
+	if d.onTimerCallback != nil && d.core.shortcutPromptDialog == d && d.showing {
+		d.onTimer = time.AfterFunc(d.onTimerDuration, func() {
+			if d.onTimerCallback != nil && d.core.shortcutPromptDialog == d && d.showing {
+				d.jsCall(d.onTimerCallback, map[string]any{})
+				d.scheduleTimer()
 			}
 		})
 	}
 }
 
-func (p *shortcutPromptDialog) Escape() {
-	p.reply <- nil
+func (d *shortcutPromptDialog) escape() {
+	d.reply <- nil
 }
 
-func (p *shortcutPromptDialog) Layout(gtx layout.Context) layout.Dimensions {
-	if p.focused != "" {
-		for _, item := range p.items {
-			if ok := item.setFocused(gtx, p.focused); ok {
+func (d *shortcutPromptDialog) layout(gtx layout.Context) layout.Dimensions {
+	if d.setFocused != "" {
+		for _, item := range d.items {
+			if ok := item.setFocused(gtx, d.setFocused); ok {
 				break
 			}
 		}
-		p.focused = ""
+		d.setFocused = ""
 	}
 	macro := op.Record(gtx.Ops)
-	dims := inset(8, 8, 8, 8, p.layoutDialog)(gtx)
+	dims := inset(8, 8, 8, 8, d.layoutDialog)(gtx)
 	call := macro.Stop()
 	paint.FillShape(gtx.Ops, backgroundColor, clip.Rect{Max: dims.Size}.Op())
 	borders(gtx, dims, borderColor, true, true, false, true)
@@ -196,138 +198,136 @@ func (p *shortcutPromptDialog) Layout(gtx layout.Context) layout.Dimensions {
 	return dims
 }
 
-func (p *shortcutPromptDialog) changed(name string, value any) {
-	if p.onChangeCallback != nil && name != "" {
-		p.jsCall(p.onChangeCallback, map[string]any{"value": value, "name": name})
+func (d *shortcutPromptDialog) changed(name string, value any) {
+	if d.onChangeCallback != nil && name != "" {
+		d.jsCall(d.onChangeCallback, map[string]any{"value": value, "name": name})
 		window.Invalidate()
 	}
 }
 
-func (p *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
+func (d *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
 	defer func() {
 		if r := recover(); r != nil {
-			if p.core.shortcutErrorLogger != nil {
-				p.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
+			if d.core.shortcutErrorLogger != nil {
+				d.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
 			}
 		}
 	}()
-	wrapper := p.rt.ToValue(&PromptDialogWrapper{core: p.core, dlg: p})
-	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{p.rt.ToValue(response), wrapper}})
+	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.rt.ToValue(response), d.wrapper}})
 	return val.ToBoolean()
 }
 
-func (p *shortcutPromptDialog) submit(response map[string]any, button string) {
+func (d *shortcutPromptDialog) submit(response map[string]any, button string) {
 	if button != "" {
 		response["button"] = button
 	}
-	p.mutex.RLock()
-	maps.Copy(response, p.setValues)
-	p.mutex.RUnlock()
-	p.reply <- response
+	d.mutex.RLock()
+	maps.Copy(response, d.setValues)
+	d.mutex.RUnlock()
+	d.reply <- response
 }
 
-func (p *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimensions {
-	if len(p.copyBuffer) > 0 {
+func (d *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimensions {
+	if len(d.copyBuffer) > 0 {
 		gtx.Execute(clipboard.WriteCmd{
 			Type: clipboardWriteType,
-			Data: io.NopCloser(strings.NewReader(p.copyBuffer)),
+			Data: io.NopCloser(strings.NewReader(d.copyBuffer)),
 		})
-		p.copyBuffer = ""
+		d.copyBuffer = ""
 	}
-	labelWidth := measureMaxText(gtx, font.Bold, p.labels...)
-	response := p.copySetValues()
-	for _, item := range p.items {
+	labelWidth := measureMaxText(gtx, font.Bold, d.labels...)
+	response := d.copySetValues()
+	for _, item := range d.items {
 		item.response(response)
 	}
-	if p.btnOk.Clicked(gtx) {
+	if d.btnOk.Clicked(gtx) {
 		ok := true
-		if p.onOkClick != nil {
-			ok = !p.jsCall(p.onOkClick, response)
+		if d.onOkClick != nil {
+			ok = !d.jsCall(d.onOkClick, response)
 		}
 		if ok {
-			p.submit(response, "OK")
+			d.submit(response, "OK")
 		}
 	}
-	if p.btnCancel.Clicked(gtx) {
-		if p.onCancelClick != nil {
-			p.jsCall(p.onCancelClick, response)
+	if d.btnCancel.Clicked(gtx) {
+		if d.onCancelClick != nil {
+			d.jsCall(d.onCancelClick, response)
 		}
-		p.reply <- nil
+		d.reply <- nil
 	}
-	rows := make([]layout.FlexChild, 0, len(p.items)+1)
+	rows := make([]layout.FlexChild, 0, len(d.items)+1)
 	txtDims := measureText(gtx, "\u2003").Size
 	htDims := measureText(gtx, "Yy").Size
 	txtDims.Y = htDims.Y
-	for _, i := range p.items {
+	for _, i := range d.items {
 		item := i
-		if item.when(response, p) && !p.isHidden(item) {
+		if item.when(response, d) && !d.isHidden(item) {
 			rows = append(rows, rigid(func(gtx layout.Context) layout.Dimensions {
-				return item.layout(gtx, p, response, txtDims, labelWidth)
+				return item.layout(gtx, d, response, txtDims, labelWidth)
 			}))
 		}
 	}
-	hideOk, hideCancel := p.isButtonsHidden()
+	hideOk, hideCancel := d.isButtonsHidden()
 	switch {
 	case !hideOk && !hideCancel:
-		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(10, rigid(p.btnOk.Layout), rigid(p.btnCancel.Layout)))))
+		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(10, rigid(d.btnOk.Layout), rigid(d.btnCancel.Layout)))))
 	case !hideOk:
-		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(0, rigid(p.btnOk.Layout)))))
+		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(0, rigid(d.btnOk.Layout)))))
 	case !hideCancel:
-		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(0, rigid(p.btnCancel.Layout)))))
+		rows = append(rows, rigid(inset(8, 0, 0, 0, flexHorizontal(0, rigid(d.btnCancel.Layout)))))
 	}
 	return flexVertical(10, rows...)(gtx)
 }
 
-func (p *shortcutPromptDialog) isButtonsHidden() (hideOk, hideCancel bool) {
-	p.mutex.RLock()
-	hideOk, hideCancel = p.hidden["ok"], p.hidden["cancel"]
-	p.mutex.RUnlock()
+func (d *shortcutPromptDialog) isButtonsHidden() (hideOk, hideCancel bool) {
+	d.mutex.RLock()
+	hideOk, hideCancel = d.hidden["ok"], d.hidden["cancel"]
+	d.mutex.RUnlock()
 	return hideOk, hideCancel
 }
 
-func (p *shortcutPromptDialog) isHidden(item dialogItem) bool {
+func (d *shortcutPromptDialog) isHidden(item dialogItem) bool {
 	name, ok := item.getName()
 	if !ok {
 		return false
 	}
-	p.mutex.RLock()
-	result := p.hidden[name]
-	p.mutex.RUnlock()
+	d.mutex.RLock()
+	result := d.hidden[name]
+	d.mutex.RUnlock()
 	return result
 }
 
-type PromptDialogWrapper struct {
-	core *Core
-	dlg  *shortcutPromptDialog
-}
-
-func (w *PromptDialogWrapper) Show(names ...string) {
-	w.dlg.mutex.Lock()
-	for _, name := range names {
-		delete(w.dlg.hidden, name)
-	}
-	w.dlg.mutex.Unlock()
+func (d *shortcutPromptDialog) Invalidate() {
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) Hide(names ...string) {
-	w.dlg.mutex.Lock()
+func (d *shortcutPromptDialog) Show(names ...string) {
+	d.mutex.Lock()
 	for _, name := range names {
-		w.dlg.hidden[name] = true
+		delete(d.hidden, name)
 	}
-	w.dlg.mutex.Unlock()
+	d.mutex.Unlock()
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) IsHidden(name string) bool {
-	w.dlg.mutex.RLock()
-	result := w.dlg.hidden[name]
-	w.dlg.mutex.RUnlock()
+func (d *shortcutPromptDialog) Hide(names ...string) {
+	d.mutex.Lock()
+	for _, name := range names {
+		d.hidden[name] = true
+	}
+	d.mutex.Unlock()
+	window.Invalidate()
+}
+
+func (d *shortcutPromptDialog) IsHidden(name string) bool {
+	d.mutex.RLock()
+	result := d.hidden[name]
+	d.mutex.RUnlock()
 	return result
 }
 
-func (w *PromptDialogWrapper) Control(name string) any {
-	for _, i := range w.dlg.items {
+func (d *shortcutPromptDialog) Control(name string) any {
+	for _, i := range d.items {
 		if v, ok := i.getControl(name); ok {
 			return v
 		}
@@ -335,10 +335,10 @@ func (w *PromptDialogWrapper) Control(name string) any {
 	return nil
 }
 
-func (w *PromptDialogWrapper) Get(name string) any {
+func (d *shortcutPromptDialog) Get(name string) any {
 	var result any
 	got := false
-	for _, i := range w.dlg.items {
+	for _, i := range d.items {
 		if v, ok := i.get(name); ok {
 			got = true
 			result = v
@@ -346,150 +346,152 @@ func (w *PromptDialogWrapper) Get(name string) any {
 		}
 	}
 	if !got {
-		w.dlg.mutex.RLock()
-		result = w.dlg.setValues[name]
-		w.dlg.mutex.RUnlock()
+		d.mutex.RLock()
+		result = d.setValues[name]
+		d.mutex.RUnlock()
 	}
 	return result
 }
 
-func (w *PromptDialogWrapper) Set(name string, value any) {
+func (d *shortcutPromptDialog) Set(name string, value any) {
 	set := false
 	switch name {
 	case "ok":
 		switch vt := value.(type) {
 		case nil:
-			w.dlg.btnOk.Label("Ok")
+			d.btnOk.Label("Ok")
 		case string:
-			w.dlg.btnOk.Label(vt)
+			d.btnOk.Label(vt)
 		default:
-			w.dlg.btnOk.Label(fmt.Sprintf("%v", value))
+			d.btnOk.Label(fmt.Sprintf("%v", value))
 		}
 		set = true
 	case "cancel":
 		switch vt := value.(type) {
 		case nil:
-			w.dlg.btnCancel.Label("Cancel")
+			d.btnCancel.Label("Cancel")
 		case string:
-			w.dlg.btnCancel.Label(vt)
+			d.btnCancel.Label(vt)
 		default:
-			w.dlg.btnCancel.Label(fmt.Sprintf("%v", value))
+			d.btnCancel.Label(fmt.Sprintf("%v", value))
 		}
 		set = true
 	default:
-		for _, i := range w.dlg.items {
+		for _, i := range d.items {
 			set = set || i.set(name, value)
 		}
 	}
 	if !set {
+		d.mutex.Lock()
 		// not a known control - just set as named value
 		if value == nil {
-			delete(w.dlg.setValues, name)
+			delete(d.setValues, name)
 		} else {
-			w.dlg.setValues[name] = value
+			d.setValues[name] = value
 		}
+		d.mutex.Unlock()
 	}
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) Clear(name string) {
-	w.dlg.mutex.Lock()
-	delete(w.dlg.setValues, name)
-	w.dlg.mutex.Unlock()
-	for _, i := range w.dlg.items {
+func (d *shortcutPromptDialog) Clear(name string) {
+	d.mutex.Lock()
+	delete(d.setValues, name)
+	d.mutex.Unlock()
+	for _, i := range d.items {
 		i.set(name, nil)
 	}
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) SetFocused(name string) {
-	w.dlg.mutex.Lock()
-	w.dlg.focused = name
-	w.dlg.mutex.Unlock()
+func (d *shortcutPromptDialog) SetFocused(name string) {
+	d.mutex.Lock()
+	d.setFocused = name
+	d.mutex.Unlock()
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) SetClipboard(value string) {
-	w.dlg.mutex.Lock()
-	w.dlg.copyBuffer = value
-	w.dlg.mutex.Unlock()
+func (d *shortcutPromptDialog) SetClipboard(value string) {
+	d.mutex.Lock()
+	d.copyBuffer = value
+	d.mutex.Unlock()
 	window.Invalidate()
 }
 
-func (w *PromptDialogWrapper) Ok() {
-	response := w.dlg.copySetValues()
-	for _, item := range w.dlg.items {
+func (d *shortcutPromptDialog) Ok() {
+	response := d.copySetValues()
+	for _, item := range d.items {
 		item.response(response)
 	}
-	w.dlg.submit(response, "")
+	d.submit(response, "")
 }
 
-func (w *PromptDialogWrapper) Cancel() {
-	if w.dlg.onCancelClick != nil {
-		response := w.dlg.copySetValues()
-		for _, item := range w.dlg.items {
+func (d *shortcutPromptDialog) Cancel() {
+	if d.onCancelClick != nil {
+		response := d.copySetValues()
+		for _, item := range d.items {
 			item.response(response)
 		}
-		w.dlg.jsCall(w.dlg.onCancelClick, response)
+		d.jsCall(d.onCancelClick, response)
 	}
-	w.dlg.reply <- nil
+	d.reply <- nil
 }
 
-func (w *PromptDialogWrapper) OnChange(args ...any) *PromptDialogWrapper {
+func (d *shortcutPromptDialog) OnChange(args ...any) any {
 	if len(args) > 0 {
 		switch vt := args[0].(type) {
 		case nil:
-			w.dlg.onChangeCallback = nil
+			d.onChangeCallback = nil
 		case func(goja.FunctionCall) goja.Value:
-			w.dlg.onChangeCallback = vt
+			d.onChangeCallback = vt
 		}
 	}
-	return w
+	return d.wrapper
 }
 
-func (w *PromptDialogWrapper) OnTimer(args ...any) *PromptDialogWrapper {
+func (d *shortcutPromptDialog) OnTimer(args ...any) any {
 	if len(args) > 0 {
-		w.dlg.mutex.Lock()
+		d.mutex.Lock()
 		ok := false
 		switch vt := args[0].(type) {
 		case int:
 			if vt > 0 {
-				w.dlg.onTimerDuration = time.Duration(vt) * time.Millisecond
+				d.onTimerDuration = time.Duration(vt) * time.Millisecond
 				ok = true
 			}
 		case int64:
 			if vt > 0 {
-				w.dlg.onTimerDuration = time.Duration(vt) * time.Millisecond
+				d.onTimerDuration = time.Duration(vt) * time.Millisecond
 				ok = true
 			}
 		}
 		if ok {
-			w.dlg.onTimerCallback, ok = args[1].(func(goja.FunctionCall) goja.Value)
+			d.onTimerCallback, ok = args[1].(func(goja.FunctionCall) goja.Value)
 		}
-		if !ok && w.dlg.onTimer != nil {
-			w.dlg.onTimer.Stop()
-			w.dlg.onTimer = nil
+		if !ok && d.onTimer != nil {
+			d.onTimer.Stop()
+			d.onTimer = nil
 		}
-		w.dlg.mutex.Unlock()
-		if ok && w.dlg.showing {
-			w.dlg.scheduleTimer()
+		d.mutex.Unlock()
+		if ok && d.showing {
+			d.scheduleTimer()
 		}
 	}
-	return w
+	return d.wrapper
 }
 
-func (w *PromptDialogWrapper) Activate() any {
-	if !w.core.javascriptPromptsActive() {
-		if !w.core.shortcutRunning {
-			w.dlg.rt.Interrupt(nil)
+func (d *shortcutPromptDialog) Activate() any {
+	if !d.core.javascriptPromptsActive() {
+		if !d.core.shortcutRunning {
+			d.rt.Interrupt(nil)
 			return nil
 		}
-		w.core.shortcutPromptDialog = w.dlg
+		d.core.shortcutPromptDialog = d
 		window.Invalidate()
-		reply := w.dlg.wait()
+		reply := d.wait()
 		return reply
-	} else if w.core.shortcutErrorLogger != nil {
-		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(w.dlg.rt, ".Activate()")...)
+	} else if d.core.shortcutErrorLogger != nil {
+		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(d.rt, ".Activate()")...)
 	}
 	return nil
 }
