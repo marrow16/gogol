@@ -1374,6 +1374,35 @@ var dialogDefinition = expandable{indent: 10, rightMargin: 10, padding: 8, borde
 }`},
 	}},
 	indent{indent: 8, content: content{
+		h4("• Select"),
+		"Example:",
+		codeBlock{code: `{
+	"type": "select",
+	"name": "sl-1", // used as key in response object
+	"label": "Select:", // optional
+	"options": ["Foo", "Bar", "Baz"],
+	"initial": 0, // optional - initial option selected
+	"maxLen": 3, // optional - max number of items to display
+	"maxWidth": 10, // optional - max width for input
+	"openable": false // optional - whether a dropdown is shown (defaults to true)
+}`},
+		italic("Note: Different from "), code(`dropdown`), italic(" as user can only select from options."),
+	}},
+	indent{indent: 8, content: content{
+		h4("• Dropdown"),
+		"Example:",
+		codeBlock{code: `{
+	"type": "dropdown",
+	"name": "dd-1", // used as key in response object
+	"label": "Select:", // optional
+	"options": ["Foo", "Bar", "Baz"],
+	"initial": 0, // optional - initial option selected
+	"maxLen": 3, // optional - max number of items to display
+	"maxWidth": 10 // optional - max width for input
+}`},
+		italic("Note: Different from "), code(`select`), italic(" as user can enter any value."),
+	}},
+	indent{indent: 8, content: content{
 		h4("• List"),
 		"Example:",
 		codeBlock{code: `{

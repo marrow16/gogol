@@ -115,7 +115,24 @@ Shortcuts can execute javascript using the following <span class="link">action</
   "options": ["Foo", "Bar", "Baz"],
   "horizontal": true, // optional - defaults to false
   "initial": 0 // optional - initial option selected
-}</pre></div><div style="margin-left:8px;"><h4>• List</h4>Example:<pre>{
+}</pre></div><div style="margin-left:8px;"><h4>• Select</h4>Example:<pre>{
+  "type": "select",
+  "name": "sl-1", // used as key in response object
+  "label": "Select:", // optional
+  "options": ["Foo", "Bar", "Baz"],
+  "initial": 0, // optional - initial option selected
+  "maxLen": 3, // optional - max number of items to display
+  "maxWidth": 10, // optional - max width for input
+  "openable": false // optional - whether a dropdown is shown (defaults to true)
+}</pre><em>Note: Different from </em><code>dropdown</code><em> as user can only select from options.</em></div><div style="margin-left:8px;"><h4>• Dropdown</h4>Example:<pre>{
+  "type": "dropdown",
+  "name": "dd-1", // used as key in response object
+  "label": "Select:", // optional
+  "options": ["Foo", "Bar", "Baz"],
+  "initial": 0, // optional - initial option selected
+  "maxLen": 3, // optional - max number of items to display
+  "maxWidth": 10 // optional - max width for input
+}</pre><em>Note: Different from </em><code>select</code><em> as user can enter any value.</em></div><div style="margin-left:8px;"><h4>• List</h4>Example:<pre>{
   "type": "list",
   "name": "opt-l", // used as key in response object
   "label": "Select:", // optional

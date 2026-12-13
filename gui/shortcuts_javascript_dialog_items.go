@@ -181,7 +181,9 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				} else {
 					parent.changed(name, nil)
 				}
-			}, nil).MaxRows(item.integer("maxLen", 10)).Direction(!item.bool("down", false))
+			}, nil).
+				MaxRows(item.integer("maxLen", 10)).
+				Direction(!item.bool("down", false))
 			chooser.SetText(item.string("initial"))
 			result = &dialogItemDropdown{
 				parent:  parent,
@@ -189,6 +191,23 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				name:    name,
 				label:   lbl,
 				chooser: chooser,
+			}
+		}
+	case "select":
+		if options, ok := item.arrayString("options"); ok {
+			control := controls.NewSelect[string](theme, item.integer("maxWidth", 0), options, func(idx int) {
+				parent.changed(name, idx)
+			}, nil).
+				MaxRows(item.integer("maxLen", 10)).
+				Direction(!item.bool("down", false)).
+				Openable(item.bool("openable", true))
+			control.SetSelected(item.integer("initial", 0))
+			result = &dialogItemSelect{
+				parent:  parent,
+				whenFn:  item.whenFunc(parent.core, rt),
+				name:    name,
+				label:   lbl,
+				control: control,
 			}
 		}
 	case "button":
@@ -1742,9 +1761,155 @@ func (i *dialogItemDropdown) layout(gtx layout.Context, _ *shortcutPromptDialog,
 			}),
 		)(gtx)
 	}
-	dims := i.chooser.Layout(gtx)
-	i.chooser.LayoutDropdown(gtx)
-	return dims
+	return flexHorizontal(0,
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			dims := i.chooser.Layout(gtx)
+			i.chooser.LayoutDropdown(gtx)
+			return dims
+		}),
+	)(gtx)
+}
+
+type dialogItemSelect struct {
+	dialogItemCommon
+	control *controls.Select[string]
+}
+
+func (i *dialogItemSelect) getControl(name string) (any, bool) {
+	return i, name == i.name
+}
+
+func (i *dialogItemSelect) AddItems(args ...any) {
+	items := i.control.Items()
+	for _, a := range args {
+		switch arg := a.(type) {
+		case nil:
+		case string:
+			items = append(items, arg)
+		case []any:
+			for _, x := range arg {
+				switch v := x.(type) {
+				case nil:
+				case string:
+					items = append(items, v)
+				default:
+					items = append(items, fmt.Sprintf("%v", v))
+				}
+			}
+		default:
+			items = append(items, fmt.Sprintf("%v", arg))
+		}
+	}
+	i.control.ResetItems(items)
+}
+
+func (i *dialogItemSelect) RemoveItem(ref any) {
+	idx := -1
+	switch rt := ref.(type) {
+	case int:
+		idx = rt
+	case int64:
+		idx = int(rt)
+	case string:
+		for n, v := range i.control.Items() {
+			if v == rt {
+				idx = n
+				break
+			}
+		}
+	}
+	if idx >= 0 && idx < i.control.Len() {
+		items := i.control.Items()
+		items = append(items[:idx], items[idx+1:]...)
+		i.control.ResetItems(items)
+	}
+}
+
+func (i *dialogItemSelect) Items(args ...any) []string {
+	if len(args) > 0 {
+		items := make([]string, 0, len(args))
+		for _, a := range args {
+			switch arg := a.(type) {
+			case nil:
+			case string:
+				items = append(items, arg)
+			case []any:
+				for _, x := range arg {
+					items = append(items, fmt.Sprintf("%v", x))
+				}
+			default:
+				items = append(items, fmt.Sprintf("%v", arg))
+			}
+		}
+		i.control.ResetItems(items)
+	}
+	return i.control.Items()
+}
+
+func (i *dialogItemSelect) Value(args ...any) any {
+	if len(args) > 0 {
+		i.set(i.name, args[0])
+	}
+	v, _ := i.get(i.name)
+	return v
+}
+
+func (i *dialogItemSelect) setFocused(gtx layout.Context, name string) bool {
+	if name == i.name {
+		i.control.SetFocused(gtx)
+		return true
+	}
+	return false
+}
+
+func (i *dialogItemSelect) getName() (string, bool) {
+	return i.name, true
+}
+
+func (i *dialogItemSelect) set(name string, value any) bool {
+	if name == i.name {
+		switch vt := value.(type) {
+		case int64:
+			i.control.SetSelected(int(vt))
+		case int:
+			i.control.SetSelected(vt)
+		}
+		return true
+	}
+	return false
+}
+
+func (i *dialogItemSelect) get(name string) (any, bool) {
+	if name == i.name {
+		return i.control.Selected(), true
+	}
+	return nil, false
+}
+
+func (i *dialogItemSelect) response(response map[string]any) {
+	if len(i.name) > 0 {
+		response[i.name] = i.control.Selected()
+	}
+}
+
+func (i *dialogItemSelect) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+	if len(i.label) > 0 {
+		return flexHorizontal(10,
+			rigidLabel(i.label, text.End, font.Bold, labelWidth),
+			rigid(func(gtx layout.Context) layout.Dimensions {
+				dims := i.control.Layout(gtx)
+				i.control.LayoutDropdown(gtx)
+				return dims
+			}),
+		)(gtx)
+	}
+	return flexHorizontal(0,
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			dims := i.control.Layout(gtx)
+			i.control.LayoutDropdown(gtx)
+			return dims
+		}),
+	)(gtx)
 }
 
 type dialogItemButton struct {

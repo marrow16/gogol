@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 )
 
@@ -38,18 +39,10 @@ type instrumentationPopout struct {
 	radioGif         *controls.RadioButton
 	// heat map...
 	chkHeatMap       *controls.Checkbox
-	heatMapType      *widget.Enum
 	btnHeatMapReset  *controls.Button
 	btnHeatMapReveal *controls.Button
 	btnHeatMapSave   *controls.Button
-	radioActivity    *controls.RadioButton
-	radioAge         *controls.RadioButton
-	radioLongevity   *controls.RadioButton
-	radioOccupancy   *controls.RadioButton
-	radioBirths      *controls.RadioButton
-	radioFreshness   *controls.RadioButton
-	radioPhaseParity *controls.RadioButton
-	radioAll         *controls.RadioButton
+	selectHeatMap    *controls.Select[logic.HeatMapperType]
 }
 
 type animationResult struct {
@@ -76,16 +69,19 @@ func newInstrumentationPopout(p *menuPopup, c *Core) *instrumentationPopout {
 		btnHeatMapReset:  controls.NewButton(theme, "Reset"),
 		btnHeatMapReveal: controls.NewButton(theme, "Reveal"),
 		btnHeatMapSave:   controls.NewButton(theme, "Save Image"),
-		heatMapType:      &widget.Enum{Value: c.heatMapperType.String()},
 	}
-	result.radioActivity = controls.NewRadioButton(theme, result.heatMapType, logic.ActivityHeatMapper.String(), "Activity")
-	result.radioAge = controls.NewRadioButton(theme, result.heatMapType, logic.AgeHeatMapper.String(), "Age")
-	result.radioLongevity = controls.NewRadioButton(theme, result.heatMapType, logic.LongevityHeatMapper.String(), "Longevity")
-	result.radioOccupancy = controls.NewRadioButton(theme, result.heatMapType, logic.OccupancyHeatMapper.String(), "Occupancy")
-	result.radioBirths = controls.NewRadioButton(theme, result.heatMapType, logic.BirthsHeatMapper.String(), "Births")
-	result.radioFreshness = controls.NewRadioButton(theme, result.heatMapType, logic.FreshnessHeatMapper.String(), "Freshness")
-	result.radioPhaseParity = controls.NewRadioButton(theme, result.heatMapType, logic.PhaseParityHeatMapper.String(), "Phase Parity")
-	result.radioAll = controls.NewRadioButton(theme, result.heatMapType, logic.AllHeatMapper.String(), "All")
+	result.selectHeatMap = controls.NewSelect[logic.HeatMapperType](theme, 0, []logic.HeatMapperType{
+		logic.ActivityHeatMapper,
+		logic.AgeHeatMapper,
+		logic.LongevityHeatMapper,
+		logic.OccupancyHeatMapper,
+		logic.BirthsHeatMapper,
+		logic.FreshnessHeatMapper,
+		logic.PhaseParityHeatMapper,
+		logic.AllHeatMapper,
+	}, func(idx int) {
+		c.setInstrumentationHeatMapper(result.selectHeatMap.SelectedValue())
+	}, nil).Direction(true)
 	result.radioGif = controls.NewRadioButton(theme, result.animationFormat, "gif", "Gif")
 	result.radioMp4 = controls.NewRadioButton(theme, result.animationFormat, "mp4", "Mp4")
 	result.skipBackBy = controls.NewNumberInput[int](theme, 4, 1, 9999, 100, result.skipBackByChanged)
@@ -102,7 +98,9 @@ func (p *instrumentationPopout) reset() {
 	p.chkRepeatDetect.SetChecked(p.core.instrumentRepeat != nil)
 	p.chkRecord.SetChecked(p.core.instrumentRecord != nil)
 	p.chkHeatMap.SetChecked(p.core.instrumentHeatMap != nil)
-	p.heatMapType.Value = p.core.heatMapperType.String()
+	if p.core.instrumentHeatMap != nil {
+		p.selectHeatMap.SetSelected(slices.Index(p.selectHeatMap.Items(), p.core.instrumentHeatMap.Type()))
+	}
 	p.skipBackBy.SetValue(p.core.settings.SkipBackBy)
 	af := p.core.settings.AnimationFormat
 	if af != "gif" && af != "mp4" {
@@ -211,12 +209,6 @@ func (p *instrumentationPopout) update(gtx layout.Context) {
 			p.core.setInstrumentationHeatMapper(logic.NoHeatMapper)
 		}
 	}
-	if p.heatMapType.Update(gtx) {
-		nt := p.selectedHeatMapType()
-		if nt != p.core.heatMapperType {
-			p.core.setInstrumentationHeatMapper(nt)
-		}
-	}
 	if p.btnHeatMapReset.Clicked(gtx) {
 		p.core.setInstrumentationHeatMapper(p.selectedHeatMapType())
 	}
@@ -250,12 +242,7 @@ func openInBrowser(filename string) {
 }
 
 func (p *instrumentationPopout) selectedHeatMapType() logic.HeatMapperType {
-	hmt := logic.HeatMapperTypeFrom(p.heatMapType.Value)
-	if hmt == logic.NoHeatMapper {
-		hmt = logic.ActivityHeatMapper
-		p.heatMapType.Value = hmt.String()
-	}
-	return hmt
+	return p.selectHeatMap.SelectedValue()
 }
 
 func (p *instrumentationPopout) foundLabel(lblFound, lblNotFound string) string {
@@ -357,44 +344,14 @@ func (p *instrumentationPopout) saveAnimation() {
 
 func (p *instrumentationPopout) layoutHeatMap(gtx layout.Context) layout.Dimensions {
 	labelMax := measureMaxText(gtx, font.Bold, "Steps: ", "Type: ")
-	controls.HandleRadioKeys(gtx,
-		p.radioActivity,
-		p.radioOccupancy,
-		p.radioBirths,
-		p.radioAge,
-		p.radioLongevity,
-		p.radioFreshness,
-		p.radioPhaseParity,
-		p.radioAll)
 	return layout.Inset{Left: 16, Bottom: 4}.Layout(gtx, flexVertical(0,
 		rigid(flexHorizontal(20,
 			rigidLabel("Type:", text.End, 0, labelMax),
-			rigid(p.radioActivity.Layout),
-			rigid(p.radioOccupancy.Layout),
-			rigid(p.radioBirths.Layout),
-		)),
-		rigid(flexHorizontal(20,
 			rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = labelMax
-				return layout.Dimensions{Size: image.Point{X: labelMax}}
+				dims := p.selectHeatMap.Layout(gtx)
+				p.selectHeatMap.LayoutDropdown(gtx)
+				return dims
 			}),
-			rigid(p.radioAge.Layout),
-			rigid(p.radioLongevity.Layout),
-		)),
-		rigid(flexHorizontal(20,
-			rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = labelMax
-				return layout.Dimensions{Size: image.Point{X: labelMax}}
-			}),
-			rigid(p.radioFreshness.Layout),
-			rigid(p.radioPhaseParity.Layout),
-		)),
-		rigid(flexHorizontal(20,
-			rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = labelMax
-				return layout.Dimensions{Size: image.Point{X: labelMax}}
-			}),
-			rigid(p.radioAll.Layout),
 		)),
 		rigid(flexHorizontal(20,
 			rigidLabel("Steps:", text.End, 0, labelMax),
@@ -409,10 +366,10 @@ func (p *instrumentationPopout) layoutHeatMap(gtx layout.Context) layout.Dimensi
 }
 
 func (p *instrumentationPopout) hasFocus(gtx layout.Context) bool {
-	_, heatRadios := p.heatMapType.Focused()
 	_, animRadios := p.animationFormat.Focused()
-	return heatRadios || animRadios || p.skipBackBy.IsFocused(gtx) ||
+	return animRadios || p.skipBackBy.IsFocused(gtx) ||
 		p.chkRecord.IsFocused(gtx) || p.chkRepeatDetect.IsFocused(gtx) || p.chkHeatMap.IsFocused(gtx) ||
+		p.selectHeatMap.IsFocused(gtx) ||
 		p.btnRepeatReset.IsFocused(gtx) || p.btnRepeatSave.IsFocused(gtx) || p.btnRecordReset.IsFocused(gtx) || p.btnSaveAnimation.IsFocused(gtx) ||
 		p.btnHeatMapReset.IsFocused(gtx) || p.btnHeatMapReveal.IsFocused(gtx) || p.btnHeatMapSave.IsFocused(gtx)
 }
