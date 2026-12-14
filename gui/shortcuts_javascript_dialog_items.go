@@ -200,7 +200,8 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			}, nil).
 				MaxRows(item.integer("maxLen", 10)).
 				Direction(!item.bool("down", false)).
-				Openable(item.bool("openable", true))
+				Openable(item.bool("openable", true)).
+				Wrap(item.bool("wrap", false))
 			control.SetSelected(item.integer("initial", 0))
 			result = &dialogItemSelect{
 				parent:  parent,

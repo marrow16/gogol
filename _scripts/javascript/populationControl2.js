@@ -20,19 +20,21 @@ function parseBool(value) {
 
 let imageLiveHeatMap = null;
 let heatmapAvailable = false;
-let hmt = heatMap();
-if (hmt) {
+let showHeatMapType = heatMap();
+let hmtLabel = "";
+if (showHeatMapType) {
     heatmapAvailable = true;
     imageLiveHeatMap = new Image(gridWidth(), gridHeight());
     imageLiveHeatMap.FillRect(0, 0, gridWidth(), gridHeight(), "#ffffff");
-    if (hmt === "All") {
-        hmt = "Age"
+    if (showHeatMapType === "All") {
+        showHeatMapType = "Activity"
+    } else {
+        hmtLabel = " (" + showHeatMapType + ")";
     }
-    hmt = " ("+hmt+")";
 }
 function updateHeatMap() {
     if (heatmapAvailable) {
-        imageLiveHeatMap.DrawImage(0, 0, heatMapImage({cellSize: 1}, "age"));
+        imageLiveHeatMap.DrawImage(0, 0, heatMapImage({cellSize: 1}, showHeatMapType));
     }
 }
 updateHeatMap();
@@ -61,6 +63,8 @@ const ctrlCurrent = "current",
     ctrlPlotBirths = "plotBirths",
     ctrlPlotDeaths = "plotDeaths",
     ctrlLiveHeatmap = "liveHeatmap",
+    ctrlHeatmapType = "heatMapType",
+    ctrlHeatmapDecay = "heatMapDecay",
     showPruned = "show-pruned",
     showStepped = "show-stepped";
 // restore show plot settings...
@@ -94,6 +98,16 @@ function updateCurrent(dlg) {
 function formatNumber(n) {
     return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
+
+const heatMapTypes = [
+    "Activity",
+    "Age",
+    "Longevity",
+    "Occupancy",
+    "Births",
+    "Freshness",
+    "Phase Parity"
+];
 
 const dialog = [
     {
@@ -152,6 +166,20 @@ const dialog = [
                     break;
                 case ctrlLiveHeatmap:
                     variable("popLiveHeatMap", res["value"]);
+                    break;
+                case ctrlHeatmapType:
+                    showHeatMapType = heatMapTypes[res["value"]];
+                    updateHeatMap();
+                    break;
+                case ctrlHeatmapDecay:
+                    const v = heatMapDecay(res["value"]);
+                    dlg.Set(ctrlHeatmapDecay, v);
+                    const wasRunning2 = running();
+                    heatMap(heatMap());
+                    updateHeatMap();
+                    if (wasRunning2) {
+                        run();
+                    }
                     break;
             }
             dlg.Set(showPruned, false);
@@ -392,7 +420,7 @@ const dialog = [
     },
     {
         type: "group",
-        gap: 0,
+        gap: 2,
         when: (res, dlg) => {
             return heatmapAvailable;
         },
@@ -400,7 +428,7 @@ const dialog = [
             {
                 type: "check",
                 name: ctrlLiveHeatmap,
-                options: ["Live Heat Map"+hmt],
+                options: ["Live Heat Map"+hmtLabel],
                 initial: parseBool(variable("popLiveHeatMap"))
             },
             {
@@ -424,6 +452,44 @@ const dialog = [
                     }
                     ctrl.RelWidth(relW);
                 }
+            },
+            {
+                type: "group",
+                horizontal: true,
+                items: [
+                    {
+                        type: "button",
+                        label: "Reset",
+                        onClick: (res, dlg) => {
+                            const wasRunning = running();
+                            heatMapDecay(9960);
+                            dlg.Set(ctrlHeatmapDecay, 9960);
+                            heatMap(heatMap());
+                            if (wasRunning) {
+                                run();
+                            }
+                        }
+                    },
+                    {
+                        type: "int",
+                        label: "λ:",
+                        name: ctrlHeatmapDecay,
+                        min: 1,
+                        max: 9999,
+                        spinner: true,
+                        maxLen: 4,
+                        initial: heatMapDecay()
+                    },
+                    {
+                        type: "select",
+                        name: ctrlHeatmapType,
+                        options: heatMapTypes,
+                        wrap: true,
+                        when: (res, dlg) => {
+                            return heatMap() === "All";
+                        }
+                    }
+                ]
             },
         ]
     },

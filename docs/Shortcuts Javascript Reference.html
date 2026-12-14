@@ -80,7 +80,7 @@ Shortcuts can execute javascript using the following <span class="link">action</
   "#ff8c14", // orange
   "#dc280a", // red
   "#6e0000", // dark red
-]</pre></details></td></tr><tr><td><code>heatMapImage(settings:object[,string])</code></td><td>Creates a heat map image from the specified <code>settings</code> - which can contain the following properties:<div style="margin-left:8px;"><pre>{
+]</pre></details></td></tr><tr><td><code>heatMapDecay([int])</code></td><td>Gets, and optionally sets, the heat map decay factor. The value is in the range 0-9999 - representing <code>0.0</code> to <code>0.9999</code>. Decay is only used by heat map types <code>Births</code>, <code>Freshness</code> &amp; <code>All</code>.<em><br>Note: Changing the value does not reset current heat maps.</em><br>Returns: <code>int</code></td></tr><tr><td><code>heatMapImage(settings:object[,string])</code></td><td>Creates a heat map image from the specified <code>settings</code> - which can contain the following properties:<div style="margin-left:8px;"><pre>{
   "cellSize": 1,
   "borders": true|false,
   "borderColor": "#ff0000",
@@ -123,7 +123,8 @@ Shortcuts can execute javascript using the following <span class="link">action</
   "initial": 0, // optional - initial option selected
   "maxLen": 3, // optional - max number of items to display
   "maxWidth": 10, // optional - max width for input
-  "openable": false // optional - whether a dropdown is shown (defaults to true)
+  "openable": false, // optional - whether a dropdown is shown (defaults to true)
+  "wrap": false // optional - whether selecting items wraps (defaults to false)
 }</pre><em>Note: Different from </em><code>dropdown</code><em> as user can only select from options.</em></div><div style="margin-left:8px;"><h4>• Dropdown</h4>Example:<pre>{
   "type": "dropdown",
   "name": "dd-1", // used as key in response object

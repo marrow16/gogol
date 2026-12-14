@@ -25,6 +25,7 @@ type Select[T any] struct {
 	btnDown      Clickable
 	list         widget.List
 	listStyle    material.ListStyle
+	wrap         bool
 	openable     bool
 	opened       bool
 	items        []T
@@ -62,6 +63,11 @@ func (i *Select[T]) MaxRows(r int) *Select[T] {
 
 func (i *Select[T]) Openable(on bool) *Select[T] {
 	i.openable = on
+	return i
+}
+
+func (i *Select[T]) Wrap(on bool) *Select[T] {
+	i.wrap = on
 	return i
 }
 
@@ -240,7 +246,18 @@ func (i *Select[T]) upDownSpinner(gtx layout.Context, ht int) int {
 
 func (i *Select[T]) updateSelected(gtx layout.Context, newValue int) {
 	was := i.selected
-	i.selected = min(max(newValue, 0), len(i.items)-1)
+	if i.wrap {
+		switch {
+		case newValue < 0:
+			i.selected = len(i.items) - 1
+		case newValue >= len(i.items):
+			i.selected = 0
+		default:
+			i.selected = newValue
+		}
+	} else {
+		i.selected = min(max(newValue, 0), len(i.items)-1)
+	}
 	if i.selected != was {
 		if i.onChangeFn != nil {
 			i.onChangeFn(i.selected)

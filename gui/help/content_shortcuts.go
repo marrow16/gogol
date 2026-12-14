@@ -517,6 +517,13 @@ var contentShortCutsJsRef = content{
 ]`},
 				}},
 			}},
+			{{codeCopyable(`heatMapDecay([int])`)}, {
+				"Gets, and optionally sets, the heat map decay factor.",
+				" The value is in the range 0-9999 - representing ", code(`0.0`), " to ", code(`0.9999`), ".",
+				" Decay is only used by heat map types ", code(`Births`), ", ", code(`Freshness`), " & ", code(`All`), ".",
+				italic("\nNote: Changing the value does not reset current heat maps."),
+				"\nReturns: ", code(`int`),
+			}},
 			{{codeCopyable(`heatMapImage(settings:object[,string])`)}, {
 				"Creates a heat map image from the specified ", code(`settings`), " - which can contain the following properties:",
 				indent{indent: 8, content: content{
@@ -1384,7 +1391,8 @@ var dialogDefinition = expandable{indent: 10, rightMargin: 10, padding: 8, borde
 	"initial": 0, // optional - initial option selected
 	"maxLen": 3, // optional - max number of items to display
 	"maxWidth": 10, // optional - max width for input
-	"openable": false // optional - whether a dropdown is shown (defaults to true)
+	"openable": false, // optional - whether a dropdown is shown (defaults to true)
+	"wrap": false // optional - whether selecting items wraps (defaults to false)
 }`},
 		italic("Note: Different from "), code(`dropdown`), italic(" as user can only select from options."),
 	}},
