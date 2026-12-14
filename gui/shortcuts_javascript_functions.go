@@ -655,6 +655,20 @@ var jsFunctions = map[string]func(*Core, *goja.Runtime, []goja.Value, jsPath, bo
 		}
 		return result, err
 	},
+	"heatMapDecay": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
+		if len(args) > 0 {
+			a := args[0].Export()
+			switch a.(type) {
+			case nil:
+				c.settings.HeatMappingHalfLife = 0.996
+			default:
+				if v := float32(args[0].ToInteger()) / 10_000; v >= 0 && v <= 1.0 {
+					c.settings.HeatMappingHalfLife = v
+				}
+			}
+		}
+		return int(c.settings.HeatMappingHalfLife * 10_000), nil
+	},
 	"heatMapReveal": func(c *Core, _ *goja.Runtime, args []goja.Value, _ jsPath, _ bool) (any, error) {
 		c.stop()
 		if len(args) > 0 && args[0].Export() == nil {
