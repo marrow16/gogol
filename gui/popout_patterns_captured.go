@@ -342,10 +342,14 @@ func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern
 	if p.ruleClick.Clicked(gtx) && pattern.Rule != nil {
 		p.core.setRule(*pattern.Rule)
 	}
+	var ruleLbl layout.Widget
+	if r := pattern.Rule; r != nil {
+		ruleLbl = linkLabel(&p.ruleClick, r.Name())
+	}
 	return layout.Flex{Axis: layout.Vertical, Gap: 10, Spacing: layout.SpaceEnd}.Layout(gtx,
 		rigid(flexHorizontal(20,
 			rigidLabel("Rule:", text.End, font.Bold, labelMax),
-			conditionalRigid(pattern.Rule != nil, linkLabel(&p.ruleClick, pattern.Rule.Name()), nil),
+			conditionalRigid(ruleLbl != nil, ruleLbl, nil),
 		)),
 		rigid(flexHorizontal(20,
 			rigidLabel("Size:", text.End, font.Bold, labelMax),

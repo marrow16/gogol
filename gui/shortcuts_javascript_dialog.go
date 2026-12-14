@@ -28,6 +28,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 	result := &shortcutPromptDialog{
 		core:      c,
 		rt:        rt,
+		basePath:  basePath,
 		reply:     make(chan map[string]any),
 		prompt:    prompt,
 		items:     make([]dialogItem, 0, len(def)),
