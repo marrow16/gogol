@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	gogolVersion = "1.9.1"
+	gogolVersion = "1.9.2"
 	gogolRepo    = "https://github.com/marrow16/gogol"
 )
 
