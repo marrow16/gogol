@@ -607,6 +607,53 @@ var contentShortCutsJsRef = content{
 				"\nReturns: ", code(`object`), " - the dialog response values (or ", code(`undefined`), " if the user presses the ", bold("Cancel"), " button)",
 				dialogDefinition,
 			}},
+			{{codeCopyable(`new Dialog(string,array)`)}, {
+				"Creates a new dialog with specified prompt and definition.",
+				" Unlike ", code(`promptDialog()`), ", the dialog is not immediately shown.",
+				"\nThe first string arg is the label/name for the dialog.",
+				" The second array arg is the definition for the dialog.",
+				"\nReturns: ", code(`Dialog`),
+				expandable{indent: 10, spaceAfter: 4, rightMargin: 10, padding: 8, border: true, title: "Dialog object", content: content{
+					"The ", code(`Dialog`), " object has the following methods:",
+					table{
+						borders:    true,
+						padding:    4,
+						spaceAfter: 4,
+						columns: []tableColumn{
+							{
+								width:  50,
+								header: "Method",
+							},
+							{
+								header: "Description",
+							},
+						},
+						rows: []tableRow{
+							{{codeCopyable(`.Activate():object`)}, {
+								"Activates the dialog as a prompt from the statusbar and waits for response",
+								italic(" (same as calling "), code(`promptDialog()`), italic(" function)"), ".",
+							}},
+							{{codeCopyable(`.Cancel()`)}, {"Cancels the dialog."}},
+							{{codeCopyable(`.Clear(name:string)`)}, {"Clears the specified named control."}},
+							{{codeCopyable(`.Control(name:string):object`)}, {"Gets the specified named control."}},
+							{{codeCopyable(`.Get(name:string):any`)}, {"Gets the current value of the specified named control."}},
+							{{codeCopyable(`.Hide(names:...string)`)}, {"Hides the specified named controls."}},
+							{{codeCopyable(`.Invalidate()`)}, {"Invalidates (refreshes display) the dialog."}},
+							{{codeCopyable(`.IsHidden(name:string):bool`)}, {"Returns whether the specified named control is hidden."}},
+							{{codeCopyable(`.Ok()`)}, {"Submits the dialog."}},
+							{{codeCopyable(`.Set(name:string,value:any)`)}, {"Sets the current value of the specified named control."}},
+							{{codeCopyable(`.SetClipboard(value:string)`)}, {"Sets the clipboard value."}},
+							{{codeCopyable(`.SetFocused(name:string)`)}, {"Sets focus to the specified named control."}},
+							{{codeCopyable(`.Show(names:...string)`)}, {"Shows the specified named controls."}},
+							{{codeCopyable(`.ShowWindow([object])`)}, {
+								"Shows the dialog in a separate window.",
+								"\nThe optional object arg can specify ", code(`width`), " and ", code(`height`), " for the window.",
+							}},
+						},
+					},
+				}},
+				dialogDefinition,
+			}},
 			{{codeCopyable(`promptMenu(string[,string...])`)}, {
 				"Prompts the user to select from a menu. The prompt is displayed in the ", StatusBar.link("statusbar"), " and the function is blocking until the user selects a menu option.",
 				"\nThe first string arg is the label for the prompt.",
@@ -1646,7 +1693,7 @@ var dialogDefinition = expandable{indent: 10, rightMargin: 10, padding: 8, borde
 		}},
 	}},
 	separator{},
-	indent{indent: 8, spaceBefore: 4, content: content{
+	indent{indent: 8, spaceBefore: 4, spaceAfter: 4, content: content{
 		h3("Callbacks"),
 		"For dialog items that support ", code(`onClick`), " (or ", code(`init.func`), ")",
 		" the function is a callback with the following signature:",
@@ -1665,6 +1712,14 @@ var dialogDefinition = expandable{indent: 10, rightMargin: 10, padding: 8, borde
 			hanging{gap: 8, prefix: content{codeCopyable(`.SetFocus(name:string)`)}, content: content{}},
 			hanging{gap: 8, prefix: content{codeCopyable(`.Show(names:string...)`)}, content: content{}},
 		}},
+	}},
+	separator{},
+	indent{indent: 8, spaceBefore: 4, spaceAfter: 4, content: content{
+		h3("Conditional display"),
+		"All dialog control items can be conditionally displayed by providing a ", code(`when`), " property",
+		" with a value as a function with the following signature:",
+		codeBlock{indent: 8, code: `function(data:object,dlg:object):bool`},
+		"This function will be called on each frame to determine whether the control is to be shown.",
 	}},
 }}
 

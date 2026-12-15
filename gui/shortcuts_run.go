@@ -22,8 +22,6 @@ func (c *Core) startShortcuts() {
 	c.shortcutStatus = ""
 	c.shortcutCollectFiles = false
 	c.shortcutRunning = true
-	c.shortcutLogger = c.setupShortcutLogger()
-	c.shortcutErrorLogger = c.setupShortcutErrorLogger()
 }
 
 func (c *Core) stopShortcuts() {
@@ -37,14 +35,16 @@ func (c *Core) stopShortcuts() {
 
 func (c *Core) isShortcutsRunning() bool {
 	c.shortcutMutex.RLock()
-	defer c.shortcutMutex.RUnlock()
-	return c.shortcutRunning
+	result := c.shortcutRunning
+	c.shortcutMutex.RUnlock()
+	return result
 }
 
 func (c *Core) isShortcutsInteractive() bool {
 	c.shortcutMutex.RLock()
-	defer c.shortcutMutex.RUnlock()
-	return c.shortcutRunning && (c.shortcutPrompt != nil || c.shortcutPromptMenu != nil || c.shortcutPromptDialog != nil)
+	result := c.shortcutRunning && (c.shortcutPrompt != nil || c.shortcutPromptMenu != nil || c.shortcutPromptDialog != nil)
+	c.shortcutMutex.RUnlock()
+	return result
 }
 
 func (c *Core) setShortcutsStatus(s string, repeats []int, override bool) {

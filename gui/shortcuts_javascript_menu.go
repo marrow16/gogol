@@ -17,10 +17,7 @@ import (
 
 const separatorOption = "--"
 
-func newShortcutPromptMenu(c *Core, rt *goja.Runtime, prompt string, selected int, callback func(goja.FunctionCall) goja.Value, options ...string) (*shortcutPromptMenu, error) {
-	if c.javascriptPromptsActive() {
-		return nil, errors.New("prompt already active")
-	}
+func newShortcutPromptMenu(js *javascript, prompt string, selected int, callback func(goja.FunctionCall) goja.Value, options ...string) (*shortcutPromptMenu, error) {
 	if len(prompt) == 0 {
 		prompt = "Prompt"
 	}
@@ -43,7 +40,7 @@ func newShortcutPromptMenu(c *Core, rt *goja.Runtime, prompt string, selected in
 		return nil, errors.New("no options in menu")
 	}
 	result := &shortcutPromptMenu{
-		core:             c,
+		js:               js,
 		reply:            make(chan int),
 		selected:         max(0, min(selected, len(actualOptions)-1)),
 		prompt:           prompt,
@@ -52,12 +49,11 @@ func newShortcutPromptMenu(c *Core, rt *goja.Runtime, prompt string, selected in
 		optionClicks:     make([]controls.Clickable, len(actualOptions)),
 		itemIndices:      indices,
 		length:           length,
-		rt:               rt,
 		onChangeCallback: callback,
 	}
 	result.listStyle = material.List(theme, &result.list)
 	result.listStyle.AnchorStrategy = material.Overlay
-	result.wrapper = rt.ToValue(result)
+	result.wrapper = js.rt.ToValue(result)
 	return result, nil
 }
 
@@ -78,7 +74,7 @@ func cleanOptions(s []string) []string {
 }
 
 type shortcutPromptMenu struct {
-	core             *Core
+	js               *javascript
 	wrapper          goja.Value
 	reply            chan int
 	prompt           string
@@ -97,7 +93,7 @@ func (m *shortcutPromptMenu) wait() int {
 	for {
 		select {
 		case reply, ok := <-m.reply:
-			m.core.shortcutPromptMenu = nil
+			m.js.core.shortcutPromptMenu = nil
 			if ok {
 				return reply
 			}
@@ -184,9 +180,7 @@ func (m *shortcutPromptMenu) layout(gtx layout.Context) layout.Dimensions {
 func (m *shortcutPromptMenu) changed() {
 	defer func() {
 		if r := recover(); r != nil {
-			if m.core.shortcutErrorLogger != nil {
-				m.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
-			}
+			m.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
 		}
 	}()
 	if m.onChangeCallback != nil {
@@ -221,17 +215,17 @@ func (m *shortcutPromptMenu) OnChange(args ...any) any {
 }
 
 func (m *shortcutPromptMenu) Activate() any {
-	if !m.core.javascriptPromptsActive() {
-		if !core.shortcutRunning {
+	if !m.js.core.javascriptPromptsActive() {
+		if !core.isShortcutsRunning() {
 			m.rt.Interrupt(nil)
 			return nil
 		}
-		m.core.shortcutPromptMenu = m
+		m.js.core.shortcutPromptMenu = m
 		window.Invalidate()
 		reply := m.wait()
 		return reply
-	} else if m.core.shortcutErrorLogger != nil {
-		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(m.rt, ".Activate()")...)
+	} else {
+		m.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(m.rt, ".Activate()")...)
 	}
 	return nil
 }

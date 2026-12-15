@@ -25,7 +25,7 @@ import (
 	"strings"
 )
 
-func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t string, lbl string, item jsItemDecoder) (result dialogItem, addLabel bool) {
+func buildPromptDialogItem(parent *shortcutPromptDialog, t string, lbl string, item jsItemDecoder) (result dialogItem, addLabel bool) {
 	name := item.string("name")
 	addLabel = true
 	switch strings.ToLower(t) {
@@ -37,7 +37,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		input.SetText(item.string("initial"))
 		result = &dialogItemString{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			input:  input,
@@ -50,7 +50,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		input.SetValue(item.integer("initial", 0))
 		result = &dialogItemInt{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			input:  input,
@@ -58,7 +58,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 	case "text":
 		r := &dialogItemText{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			input: controls.NewEditor(theme, func(text string, _ layout.Context) {
@@ -79,7 +79,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		result = &dialogItemLabel{
 			name:      name,
 			parent:    parent,
-			whenFn:    item.whenFunc(parent.core, rt),
+			whenFn:    item.whenFunc(parent),
 			label:     lbl,
 			small:     item.bool("small", false),
 			bold:      item.bool("bold", false),
@@ -102,7 +102,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		result = &dialogItemLink{
 			name:   name,
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			label:  lbl,
 			url:    url,
 		}
@@ -111,7 +111,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		result = &dialogItemSeparator{
 			name:       name,
 			parent:     parent,
-			whenFn:     item.whenFunc(parent.core, rt),
+			whenFn:     item.whenFunc(parent),
 			width:      max(item.float("width", 16), 4),
 			height:     max(item.float("height", 1), 1),
 			horizontal: item.bool("horizontal", true),
@@ -123,7 +123,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				initial = options[v]
 			}
 			r := &dialogItemRadio{
-				whenFn:     item.whenFunc(parent.core, rt),
+				whenFn:     item.whenFunc(parent),
 				parent:     parent,
 				name:       name,
 				label:      lbl,
@@ -139,7 +139,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		if options, ok := item.arrayString("options"); ok && len(options) > 0 {
 			r := &dialogItemCheck{
 				parent:     parent,
-				whenFn:     item.whenFunc(parent.core, rt),
+				whenFn:     item.whenFunc(parent),
 				name:       name,
 				label:      lbl,
 				horizontal: item.bool("horizontal", false),
@@ -160,7 +160,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		if options, ok := item.arrayString("options"); ok {
 			result = &dialogItemList{
 				parent: parent,
-				whenFn: item.whenFunc(parent.core, rt),
+				whenFn: item.whenFunc(parent),
 				name:   name,
 				label:  lbl,
 				list: controls.NewList[string](theme, options, true).RowRenderer(func(gtx layout.Context, index int, item string) layout.Dimensions {
@@ -187,7 +187,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			chooser.SetText(item.string("initial"))
 			result = &dialogItemDropdown{
 				parent:  parent,
-				whenFn:  item.whenFunc(parent.core, rt),
+				whenFn:  item.whenFunc(parent),
 				name:    name,
 				label:   lbl,
 				chooser: chooser,
@@ -205,7 +205,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			control.SetSelected(item.integer("initial", 0))
 			result = &dialogItemSelect{
 				parent:  parent,
-				whenFn:  item.whenFunc(parent.core, rt),
+				whenFn:  item.whenFunc(parent),
 				name:    name,
 				label:   lbl,
 				control: control,
@@ -219,7 +219,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		r := &dialogItemButton{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  bLabel,
 		}
@@ -238,7 +238,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			case string:
 				if ic, ok := icons.Names[it]; ok {
 					img = ic
-				} else if filename, err := parent.basePath.resolve(it, false); err == nil {
+				} else if filename, err := parent.js.basePath.resolve(it, false); err == nil {
 					if f, err := os.Open(filename); err == nil {
 						defer func() {
 							_ = f.Close()
@@ -255,7 +255,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 				padding := item.padding(0)
 				r := &dialogItemIconButton{
 					parent: parent,
-					whenFn: item.whenFunc(parent.core, rt),
+					whenFn: item.whenFunc(parent),
 					name:   name,
 					button: controls.NewIconButton(img, 20).
 						Focusable(item.bool("focusable", true)).
@@ -287,7 +287,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		r := &dialogItemFile{
 			parent:    parent,
-			whenFn:    item.whenFunc(parent.core, rt),
+			whenFn:    item.whenFunc(parent),
 			name:      name,
 			label:     lbl,
 			title:     item.string("title"),
@@ -329,7 +329,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		result = &dialogItemColor{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			picker: picker,
@@ -346,7 +346,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		}
 		r := &dialogItemProgress{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			control: controls.ProgressBar{
@@ -375,7 +375,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		initial := min(max(item.float("initial", 0), 0), 1)
 		r := &dialogItemSlider{
 			parent: parent,
-			whenFn: item.whenFunc(parent.core, rt),
+			whenFn: item.whenFunc(parent),
 			name:   name,
 			label:  lbl,
 			control: controls.NewSlider(theme, axis, initial).Markers(
@@ -394,7 +394,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 	case "switch":
 		r := &dialogItemSwitch{
 			parent:  parent,
-			whenFn:  item.whenFunc(parent.core, rt),
+			whenFn:  item.whenFunc(parent),
 			name:    name,
 			label:   lbl,
 			control: controls.NewSwitch(theme, item.bool("initial", false)),
@@ -408,7 +408,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			for _, itm := range children {
 				if typeStr, ok := itm.isString("type"); ok {
 					sLbl := itm.string("label")
-					if sItem, sAddLabel := buildPromptDialogItem(parent, rt, typeStr, sLbl, itm); sItem != nil {
+					if sItem, sAddLabel := buildPromptDialogItem(parent, typeStr, sLbl, itm); sItem != nil {
 						items = append(items, sItem)
 						if sAddLabel {
 							labels = append(labels, sLbl)
@@ -419,7 +419,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			if len(items) > 0 {
 				result = &dialogItemGroup{
 					parent:     parent,
-					whenFn:     item.whenFunc(parent.core, rt),
+					whenFn:     item.whenFunc(parent),
 					name:       name,
 					label:      gLabel,
 					items:      items,
@@ -441,14 +441,14 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			for _, itm := range children {
 				if typeStr, ok := itm.isString("type"); ok {
 					sLbl := itm.string("label")
-					if sItem, _ := buildPromptDialogItem(parent, rt, typeStr, sLbl, itm); sItem != nil {
+					if sItem, _ := buildPromptDialogItem(parent, typeStr, sLbl, itm); sItem != nil {
 						items = append(items, sItem)
 					}
 				}
 			}
 			r := &dialogItemScroll{
 				parent:   parent,
-				whenFn:   item.whenFunc(parent.core, rt),
+				whenFn:   item.whenFunc(parent),
 				name:     name,
 				items:    items,
 				border:   item.bool("border", false),
@@ -471,12 +471,12 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 		addLabel = false
 		if m, ok := item.object("master"); ok {
 			if d, ok := item.object("detail"); ok {
-				master, _ := buildPromptDialogItem(parent, rt, m.string("type"), m.string("label"), m)
-				detail, _ := buildPromptDialogItem(parent, rt, d.string("type"), d.string("label"), d)
+				master, _ := buildPromptDialogItem(parent, m.string("type"), m.string("label"), m)
+				detail, _ := buildPromptDialogItem(parent, d.string("type"), d.string("label"), d)
 				if master != nil && detail != nil {
 					result = &dialogItemMasterDetail{
 						parent:     parent,
-						whenFn:     item.whenFunc(parent.core, rt),
+						whenFn:     item.whenFunc(parent),
 						name:       name,
 						master:     master,
 						detail:     detail,
@@ -501,7 +501,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 					labels := make([]string, 0, len(rawItems))
 					for _, ai := range rawItems {
 						aiLbl := ai.string("label")
-						if r, ad := buildPromptDialogItem(parent, rt, ai.string("type"), ai.string("label"), ai); r != nil {
+						if r, ad := buildPromptDialogItem(parent, ai.string("type"), ai.string("label"), ai); r != nil {
 							actualItems = append(actualItems, r)
 							if ad {
 								labels = append(labels, aiLbl)
@@ -514,7 +514,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 					}
 					buttons = append(buttons, controls.NewFlatButton(theme, tabLabel))
 					tabs = append(tabs, &dialogItemGroup{
-						whenFn: itm.whenFunc(parent.core, rt),
+						whenFn: itm.whenFunc(parent),
 						parent: parent,
 						name:   itm.string("name"),
 						items:  actualItems,
@@ -524,7 +524,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			}
 			if len(tabs) > 0 {
 				r := &dialogItemTabbed{
-					whenFn:   item.whenFunc(parent.core, rt),
+					whenFn:   item.whenFunc(parent),
 					parent:   parent,
 					name:     name,
 					selected: item.integer("initial", 0),
@@ -544,7 +544,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			var img image.Image
 			switch it := ri.(type) {
 			case string:
-				if filename, err := parent.basePath.resolve(it, false); err == nil {
+				if filename, err := parent.js.basePath.resolve(it, false); err == nil {
 					if f, err := os.Open(filename); err == nil {
 						defer func() {
 							_ = f.Close()
@@ -560,7 +560,7 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, rt *goja.Runtime, t str
 			if img != nil {
 				r := &dialogItemImage{
 					parent:        parent,
-					whenFn:        item.whenFunc(parent.core, rt),
+					whenFn:        item.whenFunc(parent),
 					name:          name,
 					image:         img,
 					width:         unit.Dp(item.integer("width", 0)),
@@ -2141,7 +2141,7 @@ func (i *dialogItemFile) ellipsisClicked() {
 	if i.title != "" {
 		title = i.title
 	}
-	i.parent.core.showFileFinder(title, i.allowExts, i.allowDirs, func(path string) {
+	i.parent.js.core.showFileFinder(title, i.allowExts, i.allowDirs, func(path string) {
 		i.input.SetText(path)
 		i.focused = true
 	}, func() {
@@ -2600,7 +2600,7 @@ func (i *dialogItemGroup) Items(args ...any) []dialogItem {
 		for _, item := range items {
 			if typStr, ok := item.isString("type"); ok {
 				lbl := item.string("label")
-				if ctrl, addLabel := buildPromptDialogItem(i.parent, i.parent.rt, typStr, lbl, item); ctrl != nil {
+				if ctrl, addLabel := buildPromptDialogItem(i.parent, typStr, lbl, item); ctrl != nil {
 					i.items = append(i.items, ctrl)
 					if addLabel {
 						i.labels = append(i.labels, lbl)
@@ -2746,7 +2746,7 @@ func (i *dialogItemScroll) AddItems(args ...any) {
 			item := jsItemDecoder(arg)
 			if typStr, ok := item.isString("type"); ok {
 				lbl := item.string("label")
-				if ctrl, _ := buildPromptDialogItem(i.parent, i.parent.rt, typStr, lbl, item); ctrl != nil {
+				if ctrl, _ := buildPromptDialogItem(i.parent, typStr, lbl, item); ctrl != nil {
 					i.items = append(i.items, ctrl)
 				}
 			}
@@ -2796,7 +2796,7 @@ func (i *dialogItemScroll) Items(args ...any) []dialogItem {
 		for _, item := range items {
 			if typStr, ok := item.isString("type"); ok {
 				lbl := item.string("label")
-				if ctrl, _ := buildPromptDialogItem(i.parent, i.parent.rt, typStr, lbl, item); ctrl != nil {
+				if ctrl, _ := buildPromptDialogItem(i.parent, typStr, lbl, item); ctrl != nil {
 					i.items = append(i.items, ctrl)
 				}
 			}
@@ -3265,7 +3265,7 @@ type dialogItemImage struct {
 	onClick       func(goja.FunctionCall) goja.Value
 }
 
-func (i *dialogItemImage) setFocused(gtx layout.Context, name string) bool {
+func (i *dialogItemImage) setFocused(_ layout.Context, name string) bool {
 	return i.name == name
 }
 
@@ -3658,7 +3658,7 @@ func (j jsItemDecoder) jsFunc(name string) (func(goja.FunctionCall) goja.Value, 
 	return nil, false
 }
 
-func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]any, dlg *shortcutPromptDialog) bool {
+func (j jsItemDecoder) whenFunc(dlg *shortcutPromptDialog) func(data map[string]any, dlg *shortcutPromptDialog) bool {
 	if v, ok := j["when"]; ok {
 		switch vt := v.(type) {
 		case func(goja.FunctionCall) goja.Value:
@@ -3666,18 +3666,16 @@ func (j jsItemDecoder) whenFunc(c *Core, rt *goja.Runtime) func(data map[string]
 				defer func() {
 					if r := recover(); r != nil {
 						result = false
-						if c.shortcutErrorLogger != nil {
-							c.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
-						}
+						dlg.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
 					}
 				}()
-				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{rt.ToValue(data), dlg.wrapper}})
+				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{dlg.js.rt.ToValue(data), dlg.wrapper}})
 				return val.ToBoolean()
 			}
 		case string:
 			if strings.HasPrefix(vt, "$") {
 				return func(_ map[string]any, _ *shortcutPromptDialog) bool {
-					return c.shortcutConditionEvaluate(vt, nil)
+					return dlg.js.core.shortcutConditionEvaluate(vt, nil)
 				}
 			}
 			if pts := strings.SplitN(vt, "=", 2); len(pts) == 2 {

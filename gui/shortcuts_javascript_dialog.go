@@ -3,6 +3,7 @@ package gui
 import (
 	"errors"
 	"fmt"
+	"gioui.org/app"
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
@@ -18,23 +19,19 @@ import (
 	"time"
 )
 
-func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt string, def []any) (*shortcutPromptDialog, error) {
-	if c.javascriptPromptsActive() {
-		return nil, errors.New("prompt already active")
-	}
+func newShortcutPromptDialog(js *javascript, prompt string, def []any) (*shortcutPromptDialog, error) {
 	if len(prompt) == 0 {
 		prompt = "Prompt"
 	}
 	result := &shortcutPromptDialog{
-		core:      c,
-		rt:        rt,
-		basePath:  basePath,
+		js:        js,
 		reply:     make(chan map[string]any),
 		prompt:    prompt,
 		items:     make([]dialogItem, 0, len(def)),
 		labels:    make([]string, 0, len(def)),
 		setValues: make(map[string]any),
 		hidden:    make(map[string]bool),
+		window:    window,
 	}
 	okLabel := "Ok"
 	cancelLabel := "Cancel"
@@ -89,7 +86,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 						}
 					}
 				default:
-					if item, addLabel := buildPromptDialogItem(result, rt, typeStr, lbl, it); item != nil {
+					if item, addLabel := buildPromptDialogItem(result, typeStr, lbl, it); item != nil {
 						ctrls++
 						result.items = append(result.items, item)
 						if addLabel {
@@ -105,7 +102,7 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 	}
 	result.btnOk = controls.NewButton(theme, okLabel)
 	result.btnCancel = controls.NewButton(theme, cancelLabel)
-	result.wrapper = rt.ToValue(result)
+	result.wrapper = js.rt.ToValue(result)
 	if initFunc != nil {
 		response := make(map[string]any)
 		maps.Copy(response, result.setValues)
@@ -118,10 +115,8 @@ func newShortcutPromptDialog(c *Core, rt *goja.Runtime, basePath jsPath, prompt 
 }
 
 type shortcutPromptDialog struct {
-	core             *Core
-	rt               *goja.Runtime
+	js               *javascript
 	wrapper          goja.Value
-	basePath         jsPath
 	onChangeCallback func(goja.FunctionCall) goja.Value
 	reply            chan map[string]any
 	showing          bool
@@ -140,6 +135,7 @@ type shortcutPromptDialog struct {
 	onTimer          *time.Timer
 	copyBuffer       string
 	mutex            sync.RWMutex
+	window           *app.Window
 }
 
 func (d *shortcutPromptDialog) copySetValues() map[string]any {
@@ -157,7 +153,7 @@ func (d *shortcutPromptDialog) wait() map[string]any {
 		select {
 		case reply, ok := <-d.reply:
 			d.showing = false
-			d.core.shortcutPromptDialog = nil
+			d.js.core.shortcutPromptDialog = nil
 			if ok {
 				return reply
 			}
@@ -167,9 +163,9 @@ func (d *shortcutPromptDialog) wait() map[string]any {
 }
 
 func (d *shortcutPromptDialog) scheduleTimer() {
-	if d.onTimerCallback != nil && d.core.shortcutPromptDialog == d && d.showing {
+	if d.onTimerCallback != nil && d.js.core.shortcutPromptDialog == d && d.showing {
 		d.onTimer = time.AfterFunc(d.onTimerDuration, func() {
-			if d.onTimerCallback != nil && d.core.shortcutPromptDialog == d && d.showing {
+			if d.onTimerCallback != nil && d.js.core.shortcutPromptDialog == d && d.showing {
 				d.jsCall(d.onTimerCallback, map[string]any{})
 				d.scheduleTimer()
 			}
@@ -202,19 +198,17 @@ func (d *shortcutPromptDialog) layout(gtx layout.Context) layout.Dimensions {
 func (d *shortcutPromptDialog) changed(name string, value any) {
 	if d.onChangeCallback != nil && name != "" {
 		d.jsCall(d.onChangeCallback, map[string]any{"value": value, "name": name})
-		window.Invalidate()
+		d.window.Invalidate()
 	}
 }
 
 func (d *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
 	defer func() {
 		if r := recover(); r != nil {
-			if d.core.shortcutErrorLogger != nil {
-				d.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
-			}
+			d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
 		}
 	}()
-	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.rt.ToValue(response), d.wrapper}})
+	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.js.rt.ToValue(response), d.wrapper}})
 	return val.ToBoolean()
 }
 
@@ -281,9 +275,13 @@ func (d *shortcutPromptDialog) layoutDialog(gtx layout.Context) layout.Dimension
 }
 
 func (d *shortcutPromptDialog) isButtonsHidden() (hideOk, hideCancel bool) {
-	d.mutex.RLock()
-	hideOk, hideCancel = d.hidden["ok"], d.hidden["cancel"]
-	d.mutex.RUnlock()
+	if d.inWindow() {
+		hideOk, hideCancel = true, true
+	} else {
+		d.mutex.RLock()
+		hideOk, hideCancel = d.hidden["ok"], d.hidden["cancel"]
+		d.mutex.RUnlock()
+	}
 	return hideOk, hideCancel
 }
 
@@ -299,7 +297,7 @@ func (d *shortcutPromptDialog) isHidden(item dialogItem) bool {
 }
 
 func (d *shortcutPromptDialog) Invalidate() {
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) Show(names ...string) {
@@ -308,7 +306,7 @@ func (d *shortcutPromptDialog) Show(names ...string) {
 		delete(d.hidden, name)
 	}
 	d.mutex.Unlock()
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) Hide(names ...string) {
@@ -317,7 +315,7 @@ func (d *shortcutPromptDialog) Hide(names ...string) {
 		d.hidden[name] = true
 	}
 	d.mutex.Unlock()
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) IsHidden(name string) bool {
@@ -392,7 +390,7 @@ func (d *shortcutPromptDialog) Set(name string, value any) {
 		}
 		d.mutex.Unlock()
 	}
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) Clear(name string) {
@@ -402,40 +400,44 @@ func (d *shortcutPromptDialog) Clear(name string) {
 	for _, i := range d.items {
 		i.set(name, nil)
 	}
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) SetFocused(name string) {
 	d.mutex.Lock()
 	d.setFocused = name
 	d.mutex.Unlock()
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) SetClipboard(value string) {
 	d.mutex.Lock()
 	d.copyBuffer = value
 	d.mutex.Unlock()
-	window.Invalidate()
+	d.window.Invalidate()
 }
 
 func (d *shortcutPromptDialog) Ok() {
-	response := d.copySetValues()
-	for _, item := range d.items {
-		item.response(response)
-	}
-	d.submit(response, "")
-}
-
-func (d *shortcutPromptDialog) Cancel() {
-	if d.onCancelClick != nil {
+	if !d.inWindow() {
 		response := d.copySetValues()
 		for _, item := range d.items {
 			item.response(response)
 		}
-		d.jsCall(d.onCancelClick, response)
+		d.submit(response, "")
 	}
-	d.reply <- nil
+}
+
+func (d *shortcutPromptDialog) Cancel() {
+	if !d.inWindow() {
+		if d.onCancelClick != nil {
+			response := d.copySetValues()
+			for _, item := range d.items {
+				item.response(response)
+			}
+			d.jsCall(d.onCancelClick, response)
+		}
+		d.reply <- nil
+	}
 }
 
 func (d *shortcutPromptDialog) OnChange(args ...any) any {
@@ -481,18 +483,25 @@ func (d *shortcutPromptDialog) OnTimer(args ...any) any {
 	return d.wrapper
 }
 
+func (d *shortcutPromptDialog) inWindow() bool {
+	return d.window != window
+}
+
 func (d *shortcutPromptDialog) Activate() any {
-	if !d.core.javascriptPromptsActive() {
-		if !d.core.shortcutRunning {
-			d.rt.Interrupt(nil)
+	if d.inWindow() {
+		return nil
+	}
+	if !d.js.core.javascriptPromptsActive() {
+		if !d.js.core.isShortcutsRunning() {
+			d.js.rt.Interrupt(nil)
 			return nil
 		}
-		d.core.shortcutPromptDialog = d
-		window.Invalidate()
+		d.js.core.shortcutPromptDialog = d
+		d.window.Invalidate()
 		reply := d.wait()
 		return reply
-	} else if d.core.shortcutErrorLogger != nil {
-		core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(d.rt, ".Activate()")...)
+	} else {
+		d.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(d.js.rt, ".Activate()")...)
 	}
 	return nil
 }
