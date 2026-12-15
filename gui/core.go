@@ -71,6 +71,8 @@ func NewCore(s *settings.Settings) (*Core, error) {
 	if s.Statistics {
 		core.instrumentStatistics = logic.NewStatisticsInstrument(core.gridHolder.grid)
 	}
+	core.shortcutLogger = core.setupShortcutLogger()
+	core.shortcutErrorLogger = core.setupShortcutErrorLogger()
 	core.updateInstrumentation()
 	return core, err
 }
@@ -175,7 +177,7 @@ func (c *Core) Run(w *app.Window) error {
 						return c.statusBar.layout(gtx, c.windowRect)
 					}),
 				)
-				c.statusBar.showPopups(gtx)
+				c.statusBar.showPopups(gtx, c.shortcutRunning)
 			}
 			e.Frame(gtx.Ops)
 		}
@@ -262,7 +264,7 @@ func (c *Core) handleKeys(gtx layout.Context) {
 					case c.shortcutRunning && c.shortcutPromptDialog != nil:
 						c.shortcutPromptDialog.escape()
 					case c.shortcutRunning && c.shortcutPrompt != nil:
-						c.shortcutPrompt.Escape()
+						c.shortcutPrompt.escape()
 					default:
 						c.statusBar.showHidePopup(popupNone)
 						c.stopShortcuts()

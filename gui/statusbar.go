@@ -236,7 +236,7 @@ func (sb *statusBar) showHidePopup(p popup) {
 	}
 }
 
-func (sb *statusBar) showPopups(gtx layout.Context) {
+func (sb *statusBar) showPopups(gtx layout.Context, shortcutRunning bool) {
 	switch {
 	case sb.showingPopup == popupRule:
 		x := sb.stepDims.Size.X + gtx.Dp(unit.Dp(6)) + 3
@@ -258,7 +258,7 @@ func (sb *statusBar) showPopups(gtx layout.Context) {
 		stack := op.Offset(image.Point{X: x, Y: sb.top - dims.Size.Y}).Push(gtx.Ops)
 		call.Add(gtx.Ops)
 		stack.Pop()
-	case sb.core.shortcutRunning && sb.core.shortcutPromptMenu != nil:
+	case shortcutRunning && sb.core.shortcutPromptMenu != nil:
 		pgtx := gtx
 		pgtx.Constraints = layout.Constraints{Max: image.Point{X: sb.stepDims.Size.X - 16, Y: sb.top}}
 		macro := op.Record(gtx.Ops)
@@ -267,7 +267,7 @@ func (sb *statusBar) showPopups(gtx layout.Context) {
 		stack := op.Offset(image.Point{X: 12, Y: sb.top - dims.Size.Y}).Push(gtx.Ops)
 		call.Add(gtx.Ops)
 		stack.Pop()
-	case sb.core.shortcutRunning && sb.core.shortcutPromptDialog != nil:
+	case shortcutRunning && sb.core.shortcutPromptDialog != nil:
 		pgtx := gtx
 		pgtx.Constraints = layout.Constraints{Min: image.Point{X: sb.stepDims.Size.X - 16}, Max: image.Point{X: sb.stepDims.Size.X + sb.ruleDims.Size.X, Y: sb.top}}
 		macro := op.Record(gtx.Ops)

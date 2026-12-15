@@ -16,23 +16,11 @@ func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder, callStack []string)
 	c.shortcutPrompt = nil
 	c.shortcutPromptMenu = nil
 	c.shortcutPromptDialog = nil
-	if filename, err = resolveSavePath(c.shortcutVarString(ah)); err == nil {
+	if filename, err = resolvePath(c.shortcutVarString(ah)); err == nil {
 		var src []byte
 		if src, err = os.ReadFile(filename); err == nil {
-			rt := c.createJavascriptRuntime(ah, filepath.Dir(filename), callStack)
-			requireLoader := func(path string) ([]byte, error) {
-				if !filepath.IsAbs(path) {
-					path = filepath.Join(filepath.Dir(filename), path)
-				}
-				data, err := os.ReadFile(path)
-				if err != nil {
-					return nil, require.ModuleFileDoesNotExistError
-				}
-				return data, nil
-			}
-			registry := require.NewRegistry(require.WithLoader(requireLoader))
-			registry.Enable(rt)
-			err = runJavascript(rt, string(src))
+			js := c.createJavascriptRuntime(ah, filepath.Dir(filename), callStack)
+			err = js.run(string(src))
 			c.shortcutPrompt = nil
 			c.shortcutPromptMenu = nil
 			c.shortcutPromptDialog = nil
@@ -62,12 +50,68 @@ func runJavascript(rt *goja.Runtime, src string) (err error) {
 	return err
 }
 
-func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder, basePath string, callStack []string) *goja.Runtime {
+type javascript struct {
+	core      *Core
+	rt        *goja.Runtime
+	isRunning func() bool
+	basePath  jsPath
+	ah        shortcuts.ActionHolder
+	jsi       *jsImages
+	jsh       *jsHttp
+	callStack []string
+}
+
+func (js *javascript) requireLoader(path string) (data []byte, err error) {
+	if path, err = js.basePath.resolve(path, false); err == nil {
+		data, err = os.ReadFile(path)
+	}
+	if err != nil {
+		err = require.ModuleFileDoesNotExistError
+	}
+	return data, err
+}
+
+func (js *javascript) run(src string) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%v", r)
+		}
+	}()
+	_, err = js.rt.RunString(src)
+	return err
+}
+
+func (js *javascript) logError(err error, fname string) {
+	js.core.shortcutErrorLogger.Error(err, &js.ah, jsCallInfo(js.rt, fname)...)
+	if js.rt.Get("exceptions").ToBoolean() {
+		panic(js.rt.ToValue(err.Error()))
+	}
+}
+
+func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder, basePath string, callStack []string) *javascript {
+	rt := goja.New()
+	result := &javascript{
+		core:      c,
+		rt:        rt,
+		isRunning: c.isShortcutsRunning,
+		basePath:  jsPath(basePath),
+		ah:        ah,
+		callStack: callStack,
+	}
+	registry := require.NewRegistry(require.WithLoader(result.requireLoader))
+	registry.Enable(rt)
+	result.registerFunctions()
+	return result
+}
+
+/*
+func (c *Core) createJavascriptRuntimeWAS(ah shortcuts.ActionHolder, basePath string, callStack []string) *goja.Runtime {
 	rt := goja.New()
 	_ = rt.Set("exceptions", false)
 	c.registerJavascriptFunctions(rt, ah, basePath, callStack)
 	return rt
 }
+*/
 
 func (c *Core) javascriptPromptsActive() bool {
 	return c.shortcutPrompt != nil || c.shortcutPromptMenu != nil || c.shortcutPromptDialog != nil

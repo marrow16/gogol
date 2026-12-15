@@ -56,7 +56,7 @@ func (p *shortcutPrompt) wait() string {
 	}
 }
 
-func (p *shortcutPrompt) Escape() {
+func (p *shortcutPrompt) escape() {
 	p.reply <- ""
 }
 

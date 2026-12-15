@@ -207,8 +207,7 @@ func (g *gridHolder) layout(gtx layout.Context) layout.Dimensions {
 }
 
 func (g *gridHolder) isOverlayed() bool {
-	return g.core.statusBar.popupShowing() ||
-		(g.core.shortcutRunning && (g.core.shortcutPromptDialog != nil || g.core.shortcutPromptMenu != nil))
+	return g.core.statusBar.popupShowing() || g.core.isShortcutsInteractive()
 }
 
 func (g *gridHolder) isFocusable() bool {

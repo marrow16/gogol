@@ -5,12 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/dop251/goja"
 	"github.com/marrow16/gogol/gui/controls"
-	"github.com/marrow16/gogol/gui/shortcuts"
 	"github.com/marrow16/gogol/imaging"
 	"github.com/marrow16/gogol/patterns"
-	"golang.org/x/image/colornames"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
@@ -38,103 +35,8 @@ import (
 	"sync"
 )
 
-func registerJavascriptImages(core *Core, rt *goja.Runtime, ah shortcuts.ActionHolder, basePath string) {
-	jsi := &jsImages{
-		core:     core,
-		rt:       rt,
-		ah:       ah,
-		basePath: jsPath(basePath),
-	}
-	_ = rt.Set("images", jsi)
-	_ = rt.Set("Image", func(call goja.ConstructorCall) *goja.Object {
-		if len(call.Arguments) > 1 {
-			wd := max(call.Arguments[0].ToInteger(), 0)
-			ht := max(call.Arguments[1].ToInteger(), 0)
-			var palette color.Palette
-			if len(call.Arguments) > 2 {
-				// palette colors...
-				for _, arg := range call.Arguments[2:] {
-					v := arg.Export()
-					switch vt := v.(type) {
-					case string:
-						if c, ok := parseColorAlpha(vt); ok {
-							palette = append(palette, c)
-						}
-					}
-				}
-			}
-			if len(palette) > 0 {
-				return rt.ToValue(&jsImage{
-					jsi:      jsi,
-					paletted: true,
-					palette:  palette,
-					imgP:     image.NewPaletted(image.Rectangle{Max: image.Point{X: int(wd), Y: int(ht)}}, palette),
-				}).ToObject(rt)
-			}
-			return rt.ToValue(&jsImage{
-				jsi: jsi,
-				img: image.NewNRGBA(image.Rectangle{Max: image.Point{X: int(wd), Y: int(ht)}}),
-			}).ToObject(rt)
-		}
-		return nil
-	})
-	_ = rt.Set("Color", func(call goja.ConstructorCall) *goja.Object {
-		c := color.NRGBA{A: 0xff}
-		if len(call.Arguments) > 0 {
-			first := call.Argument(0).Export()
-			switch ft := first.(type) {
-			case string:
-				if sc, ok := parseColorAlpha(ft); ok {
-					c = sc
-				} else if nc, ok := colornames.Map[strings.ReplaceAll(strings.ToLower(ft), " ", "")]; ok {
-					c.R, c.G, c.B = nc.R, nc.G, nc.B
-				}
-			case map[string]any:
-				mv := jsItemDecoder(ft)
-				for k := range mv {
-					switch strings.ToLower(k) {
-					case "r", "red":
-						c.R = uint8(min(max(mv.integer(k, 0), 0), 255))
-					case "g", "green":
-						c.G = uint8(min(max(mv.integer(k, 0), 0), 255))
-					case "b", "blue":
-						c.B = uint8(min(max(mv.integer(k, 0), 0), 255))
-					case "a", "alpha":
-						c.A = uint8(min(max(mv.integer(k, 0), 0), 255))
-					}
-				}
-			default:
-				c.R = uint8(min(max(call.Arguments[0].ToInteger(), 0), 255))
-				c.G, c.B = c.R, c.R
-				if len(call.Arguments) > 1 {
-					c.G = uint8(min(max(call.Arguments[1].ToInteger(), 0), 255))
-					if len(call.Arguments) > 2 {
-						c.B = uint8(min(max(call.Arguments[2].ToInteger(), 0), 255))
-						if len(call.Arguments) > 3 {
-							c.A = uint8(min(max(call.Arguments[3].ToInteger(), 0), 255))
-						}
-					}
-				}
-			}
-		}
-		return rt.ToValue(&jsColor{c: c}).ToObject(rt)
-	})
-}
-
 type jsImages struct {
-	core     *Core
-	rt       *goja.Runtime
-	ah       shortcuts.ActionHolder
-	basePath jsPath
-}
-
-func (j *jsImages) logError(err error, fname string) {
-	if j.core.shortcutErrorLogger != nil {
-		j.core.shortcutErrorLogger.Error(err, &j.ah, jsCallInfo(j.rt, fname)...)
-	}
-	if j.rt.Get("exceptions").ToBoolean() {
-		panic(j.rt.ToValue(err.Error()))
-	}
+	js *javascript
 }
 
 func (j *jsImages) FromImage(img image.Image) *jsImage {
@@ -163,7 +65,7 @@ func (j *jsImages) Load(filename string, args ...any) *jsImage {
 			loadMetadata = b
 		}
 	}
-	if filename, err = j.basePath.resolve(filename, false); err == nil {
+	if filename, err = j.js.basePath.resolve(filename, false); err == nil {
 		var f *os.File
 		if f, err = os.Open(filename); err == nil {
 			defer func() {
@@ -196,7 +98,7 @@ func (j *jsImages) Load(filename string, args ...any) *jsImage {
 		}
 	}
 	if err != nil {
-		j.logError(err, "images.Load()")
+		j.js.logError(err, "images.Load()")
 		return nil
 	}
 	return result
@@ -230,7 +132,7 @@ func (j *jsImages) LoadBase64(encoded string) *jsImage {
 		}
 	}
 	if err != nil {
-		j.logError(err, "images.LoadBase64()")
+		j.js.logError(err, "images.LoadBase64()")
 		return nil
 	}
 	return result
@@ -259,7 +161,7 @@ func (j *jsImages) LoadTTF(typefaceName string, filename string) bool {
 	defer fontCache.mutex.Unlock()
 	if _, ok := fontCache.fonts[typefaceName]; !ok || typefaceName == "" {
 		var err error
-		if filename, err = j.basePath.resolve(filename, false); err == nil {
+		if filename, err = j.js.basePath.resolve(filename, false); err == nil {
 			var f *os.File
 			if f, err = os.Open(filename); err == nil {
 				defer func() {
@@ -279,7 +181,7 @@ func (j *jsImages) LoadTTF(typefaceName string, filename string) bool {
 				}
 			}
 		}
-		j.logError(err, "images.LoadTTF")
+		j.js.logError(err, "images.LoadTTF")
 		return false
 	}
 	return true
@@ -316,7 +218,7 @@ func (i *jsImage) Save(filename string, args ...any) bool {
 		}
 	}
 	var err error
-	if filename, err = i.jsi.basePath.resolve(filename, true); err == nil {
+	if filename, err = i.jsi.js.basePath.resolve(filename, true); err == nil {
 		var f *os.File
 		if f, err = os.Create(filename); err == nil {
 			defer func() {
@@ -330,7 +232,7 @@ func (i *jsImage) Save(filename string, args ...any) bool {
 		}
 	}
 	if err != nil {
-		i.jsi.logError(err, "image.Save")
+		i.jsi.js.logError(err, "image.Save")
 		return false
 	}
 	return true
@@ -772,25 +674,6 @@ func (i *jsImage) FillEllipse(x, y, x2, y2 int, c any, args ...any) *jsImage {
 	return i
 }
 
-/*
-func (i *jsImage) DrawImage(x, y int, args ...any) *jsImage {
-	if len(args) > 0 {
-		if other, ok := args[0].(*jsImage); ok {
-			over := overArg(args, 1)
-			otherImg := other.image()
-			bounds := otherImg.Bounds()
-			for xp := range bounds.Dx() {
-				for yp := range bounds.Dy() {
-					c := otherImg.At(xp, yp)
-					i.setPixel(xp+x, yp+y, c, over)
-				}
-			}
-		}
-	}
-	return i
-}
-*/
-
 func (i *jsImage) DrawImage(x, y int, args ...any) *jsImage {
 	if len(args) > 0 {
 		if other, ok := args[0].(*jsImage); ok {
@@ -854,11 +737,11 @@ func (i *jsImage) DrawPattern(x, y int, args ...any) *jsImage {
 			return i
 		}
 		over := overArg(args, 2)
-		cs := i.jsi.core.settings.CellSize
-		border := i.jsi.core.settings.CellBorders
+		cs := i.jsi.js.core.settings.CellSize
+		border := i.jsi.js.core.settings.CellBorders
 		borderSize := 1
-		ac := i.jsi.core.settings.CellAliveColor
-		dc := i.jsi.core.settings.CellDeadColor
+		ac := i.jsi.js.core.settings.CellAliveColor
+		dc := i.jsi.js.core.settings.CellDeadColor
 		interlaced := false
 		if len(args) > 1 {
 			if mv, ok := args[1].(map[string]any); ok {
