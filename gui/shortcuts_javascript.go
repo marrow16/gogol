@@ -16,7 +16,7 @@ func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder, callStack []string)
 	c.shortcutPrompt = nil
 	c.shortcutPromptMenu = nil
 	c.shortcutPromptDialog = nil
-	if filename, err = resolvePath(c.shortcutVarString(ah)); err == nil {
+	if filename, err = resolvePath(c.shortcutVarString(callStack, ah)); err == nil {
 		var src []byte
 		if src, err = os.ReadFile(filename); err == nil {
 			js := c.createJavascriptRuntime(ah, filepath.Dir(filename), callStack)
@@ -33,9 +33,9 @@ func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder, callStack []string)
 					err = fmt.Errorf("uncaught exception: %s", ge.Value().ToString().String())
 				}
 			}
-			c.shortcutErrorLogger.Error(err, &ah)
+			c.shortcutErrorLogger.Error(err, callStack, &ah)
 		} else {
-			c.shortcutErrorLogger.Warn("javascript interrupted", &ah)
+			c.shortcutErrorLogger.Warn("javascript interrupted", callStack, &ah)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func (js *javascript) run(src string) (err error) {
 }
 
 func (js *javascript) logError(err error, fname string) {
-	js.core.shortcutErrorLogger.Error(err, &js.ah, jsCallInfo(js.rt, fname)...)
+	js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, fname)...)
 	if js.rt.Get("exceptions").ToBoolean() {
 		panic(js.rt.ToValue(err.Error()))
 	}
@@ -103,15 +103,6 @@ func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder, basePath strin
 	result.registerFunctions()
 	return result
 }
-
-/*
-func (c *Core) createJavascriptRuntimeWAS(ah shortcuts.ActionHolder, basePath string, callStack []string) *goja.Runtime {
-	rt := goja.New()
-	_ = rt.Set("exceptions", false)
-	c.registerJavascriptFunctions(rt, ah, basePath, callStack)
-	return rt
-}
-*/
 
 func (c *Core) javascriptPromptsActive() bool {
 	return c.shortcutPrompt != nil || c.shortcutPromptMenu != nil || c.shortcutPromptDialog != nil

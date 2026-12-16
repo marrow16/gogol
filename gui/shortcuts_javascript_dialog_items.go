@@ -2426,17 +2426,6 @@ func (i *dialogItemSlider) layout(gtx layout.Context, _ *shortcutPromptDialog, _
 	default:
 		ht = txtDims.X
 	}
-	/*
-		if i.control.Axis == layout.Horizontal {
-			if i.width > 0 {
-				wd = int(float32(txtDims.X) * i.width)
-			} else {
-				wd = txtDims.X * 8
-			}
-		} else {
-			ht = gtx.Dp(i.height)
-		}
-	*/
 	if i.control.Update(gtx) && i.name != "" && i.parent.onChangeCallback != nil {
 		i.parent.jsCall(i.parent.onChangeCallback, map[string]any{
 			"name":  i.name,
@@ -2447,28 +2436,12 @@ func (i *dialogItemSlider) layout(gtx layout.Context, _ *shortcutPromptDialog, _
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
 			rigid(func(gtx layout.Context) layout.Dimensions {
-				/*
-					if i.control.Axis == layout.Horizontal {
-						gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
-						ht = measureText(gtx, "Xy").Size.Y
-						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
-						return verticalCenter(i.control.Layout)(gtx)
-					}
-					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
-				*/
 				gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
 				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
 				return i.control.Layout(gtx)
 			}),
 		)(gtx)
 	}
-	/*
-		if i.control.Axis == layout.Horizontal {
-			gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
-		} else {
-			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
-		}
-	*/
 	gtx.Constraints.Min.X, gtx.Constraints.Max.X = wd, wd
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = ht, ht
 	return i.control.Layout(gtx)
@@ -3666,7 +3639,7 @@ func (j jsItemDecoder) whenFunc(dlg *shortcutPromptDialog) func(data map[string]
 				defer func() {
 					if r := recover(); r != nil {
 						result = false
-						dlg.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
+						dlg.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), dlg.js.callStack, &dlg.js.ah)
 					}
 				}()
 				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{dlg.js.rt.ToValue(data), dlg.wrapper}})

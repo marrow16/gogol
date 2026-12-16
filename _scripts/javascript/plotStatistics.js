@@ -3,7 +3,7 @@ let borderColor = new Color("#808080");
 let populationColor = new Color("#000000");
 let birthsColor = new Color("#0ec80e");
 let deathsColor = new Color("#ff0000");
-let changesColor = new Color("#285ee6");
+let changesColor = new Color("#06cccc");
 let plotPopulation = true;
 let plotBirths = true;
 let plotDeaths = true;
@@ -31,6 +31,23 @@ function init(w, h, bg, bc) {
     return image;
 }
 
+let lastStep = -1;
+function update() {
+    if (image) {
+        const si = statisticsInstrument();
+        if (si) {
+            const last = si.Latest();
+            if (last) {
+                if (last.Step !== lastStep) {
+                    lastStep = last.Step;
+                    plotInitial();
+                    drawBorders();
+                }
+            }
+        }
+    }
+}
+
 function refresh() {
     if (image) {
         plotInitial();
@@ -46,7 +63,7 @@ function plotInitial() {
     image.FillRect(0,0,width+offset,height+offset, backgroundColor);
     const si = statisticsInstrument();
     if (si) {
-        const stats = si.Stats().slice(0-width);
+        const stats = si.Last(width);
         let lastPop = 0, lastChange = 0, lastBirth = 0, lastDeath = 0;
         var popY, changeY, birthY, deathY;
         for (const [index, stat] of stats.entries()) {
@@ -84,7 +101,7 @@ function drawBorders() {
 }
 
 module.exports = {
-    init, refresh,
+    init, refresh, update,
     plotPopulation: function (on) {
         if (arguments.length > 0) {
             plotPopulation = !!on;

@@ -71,8 +71,8 @@ func NewCore(s *settings.Settings) (*Core, error) {
 	if s.Statistics {
 		core.instrumentStatistics = logic.NewStatisticsInstrument(core.gridHolder.grid)
 	}
-	core.shortcutLogger = core.setupShortcutLogger()
-	core.shortcutErrorLogger = core.setupShortcutErrorLogger()
+	core.setupShortcutLogger()
+	core.setupShortcutErrorLogger()
 	core.updateInstrumentation()
 	return core, err
 }
