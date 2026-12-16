@@ -162,13 +162,15 @@ func (d *shortcutPromptDialog) wait() map[string]any {
 	}
 }
 
+func (d *shortcutPromptDialog) timerEnabled() bool {
+	return d.onTimerCallback != nil && (d.inWindowRunning() || (d.js.core.shortcutPromptDialog == d && d.showing))
+}
+
 func (d *shortcutPromptDialog) scheduleTimer() {
-	if d.onTimerCallback != nil && d.js.core.shortcutPromptDialog == d && d.showing {
+	if d.timerEnabled() {
 		d.onTimer = time.AfterFunc(d.onTimerDuration, func() {
-			if d.onTimerCallback != nil && d.js.core.shortcutPromptDialog == d && d.showing {
-				d.jsCall(d.onTimerCallback, map[string]any{})
-				d.scheduleTimer()
-			}
+			d.jsCall(d.onTimerCallback, map[string]any{})
+			d.scheduleTimer()
 		})
 	}
 }
@@ -195,17 +197,23 @@ func (d *shortcutPromptDialog) layout(gtx layout.Context) layout.Dimensions {
 	return dims
 }
 
+func (d *shortcutPromptDialog) invalidate() {
+	if d.window != nil {
+		d.window.Invalidate()
+	}
+}
+
 func (d *shortcutPromptDialog) changed(name string, value any) {
 	if d.onChangeCallback != nil && name != "" {
 		d.jsCall(d.onChangeCallback, map[string]any{"value": value, "name": name})
-		d.window.Invalidate()
+		d.invalidate()
 	}
 }
 
 func (d *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
 	defer func() {
 		if r := recover(); r != nil {
-			d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
+			d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), d.js.callStack, &d.js.ah)
 		}
 	}()
 	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.js.rt.ToValue(response), d.wrapper}})
@@ -297,7 +305,7 @@ func (d *shortcutPromptDialog) isHidden(item dialogItem) bool {
 }
 
 func (d *shortcutPromptDialog) Invalidate() {
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) Show(names ...string) {
@@ -306,7 +314,7 @@ func (d *shortcutPromptDialog) Show(names ...string) {
 		delete(d.hidden, name)
 	}
 	d.mutex.Unlock()
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) Hide(names ...string) {
@@ -315,7 +323,7 @@ func (d *shortcutPromptDialog) Hide(names ...string) {
 		d.hidden[name] = true
 	}
 	d.mutex.Unlock()
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) IsHidden(name string) bool {
@@ -390,7 +398,7 @@ func (d *shortcutPromptDialog) Set(name string, value any) {
 		}
 		d.mutex.Unlock()
 	}
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) Clear(name string) {
@@ -400,21 +408,21 @@ func (d *shortcutPromptDialog) Clear(name string) {
 	for _, i := range d.items {
 		i.set(name, nil)
 	}
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) SetFocused(name string) {
 	d.mutex.Lock()
 	d.setFocused = name
 	d.mutex.Unlock()
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) SetClipboard(value string) {
 	d.mutex.Lock()
 	d.copyBuffer = value
 	d.mutex.Unlock()
-	d.window.Invalidate()
+	d.invalidate()
 }
 
 func (d *shortcutPromptDialog) Ok() {
@@ -476,7 +484,7 @@ func (d *shortcutPromptDialog) OnTimer(args ...any) any {
 			d.onTimer = nil
 		}
 		d.mutex.Unlock()
-		if ok && d.showing {
+		if ok {
 			d.scheduleTimer()
 		}
 	}
@@ -485,6 +493,10 @@ func (d *shortcutPromptDialog) OnTimer(args ...any) any {
 
 func (d *shortcutPromptDialog) inWindow() bool {
 	return d.window != window
+}
+
+func (d *shortcutPromptDialog) inWindowRunning() bool {
+	return d.window != nil && d.window != window
 }
 
 func (d *shortcutPromptDialog) Activate() any {
@@ -497,11 +509,11 @@ func (d *shortcutPromptDialog) Activate() any {
 			return nil
 		}
 		d.js.core.shortcutPromptDialog = d
-		d.window.Invalidate()
+		d.invalidate()
 		reply := d.wait()
 		return reply
 	} else {
-		d.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(d.js.rt, ".Activate()")...)
+		d.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), d.js.callStack, &d.js.ah, jsCallInfo(d.js.rt, ".Activate()")...)
 	}
 	return nil
 }

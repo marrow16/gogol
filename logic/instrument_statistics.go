@@ -75,10 +75,22 @@ func (s *StatisticsInstrument) StepsCount() int {
 	return result
 }
 
-func (s *StatisticsInstrument) Latest() StepStatistic {
+func (s *StatisticsInstrument) Latest() (result StepStatistic) {
 	s.grid.mutex.Lock()
-	result := s.stats[len(s.stats)-1]
+	if len(s.stats) > 0 {
+		result = s.stats[len(s.stats)-1]
+	}
 	s.grid.mutex.Unlock()
+	return result
+}
+
+func (s *StatisticsInstrument) Last(n int) (result []StepStatistic) {
+	s.grid.mutex.Lock()
+	defer s.grid.mutex.Unlock()
+	if n > 0 {
+		n = min(n, len(s.stats))
+		result = slices.Clone(s.stats[len(s.stats)-n:])
+	}
 	return result
 }
 

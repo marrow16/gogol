@@ -647,7 +647,12 @@ var contentShortCutsJsRef = content{
 							{{codeCopyable(`.Show(names:...string)`)}, {"Shows the specified named controls."}},
 							{{codeCopyable(`.ShowWindow([object])`)}, {
 								"Shows the dialog in a separate window.",
-								"\nThe optional object arg can specify ", code(`width`), " and ", code(`height`), " for the window.",
+								"\nThe optional object arg specifies the window configuration with the following optional properties:",
+								hanging{indent: 8, prefix: content{code(`autoSize:bool`)}, content: content{italic(" (defaults to false)")}},
+								hanging{indent: 8, prefix: content{code(`width:int`)}, content: content{italic(" (defaults to 400)")}},
+								hanging{indent: 8, prefix: content{code(`height:int`)}, content: content{italic(" (defaults to 400)")}},
+								hanging{indent: 8, prefix: content{code(`top:bool`)}, content: content{italic(" (defaults to false)")}},
+								hanging{indent: 8, prefix: content{code(`scrollHorizontal:bool`)}, content: content{italic(" (defaults to false)")}},
 							}},
 						},
 					},
@@ -1350,6 +1355,7 @@ var recordInstrumentObject = expandable{indent: 10, rightMargin: 10, border: tru
 
 var statisticsInstrumentObject = expandable{indent: 10, rightMargin: 10, border: true, title: "StatisticsInstrument object", content: content{
 	"provides the following methods:",
+	hanging{indent: 10, prefix: content{codeCopyable(".Last(n:int):[]StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Latest():StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Since(stepNo:int):[]StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Stats():[]StepStatistic")}},

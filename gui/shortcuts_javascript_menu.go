@@ -180,7 +180,7 @@ func (m *shortcutPromptMenu) layout(gtx layout.Context) layout.Dimensions {
 func (m *shortcutPromptMenu) changed() {
 	defer func() {
 		if r := recover(); r != nil {
-			m.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), nil)
+			m.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), m.js.callStack, &m.js.ah)
 		}
 	}()
 	if m.onChangeCallback != nil {
@@ -225,7 +225,7 @@ func (m *shortcutPromptMenu) Activate() any {
 		reply := m.wait()
 		return reply
 	} else {
-		m.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), nil, jsCallInfo(m.rt, ".Activate()")...)
+		m.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), m.js.callStack, &m.js.ah, jsCallInfo(m.rt, ".Activate()")...)
 	}
 	return nil
 }

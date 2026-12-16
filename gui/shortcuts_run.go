@@ -103,10 +103,10 @@ func (c *Core) runShortcut(name string) bool {
 	shortcut, errs := shortcuts.ParseShortcut(name, lines)
 	window.Invalidate()
 	for _, err := range errs {
-		c.shortcutErrorLogger.Warn("shortcut parse error", nil, "error", err.Error())
+		c.shortcutErrorLogger.Warn("shortcut parse error", nil, nil, "error", err.Error())
 	}
 	if len(shortcut.Actions) == 0 {
-		c.shortcutErrorLogger.Warn("no actions on shortcut", nil)
+		c.shortcutErrorLogger.Warn("no actions on shortcut", nil, nil)
 	}
 	callStack := []string{name}
 	go func() {
@@ -127,7 +127,6 @@ func (c *Core) runShortcut(name string) bool {
 
 func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHolder, repeats []int, nameFmt string) {
 	c.setShortcutsStatus("", repeats, false)
-	c.shortcutErrorLogger.callStack = callStack
 	for _, ah := range actions {
 		if !c.isShortcutsRunning() {
 			break
@@ -141,7 +140,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 		switch ah.Action {
 		case shortcuts.Repeat:
 			if len(ah.Subs) > 0 {
-				if nTimes, err := c.shortcutVarIntMin(ah, 0); err == nil {
+				if nTimes, err := c.shortcutVarIntMin(callStack, ah, 0); err == nil {
 					for i := range nTimes {
 						c.executeShortcut(callStack, ah.Subs, append(append([]int{}, repeats...), i), nameFmt)
 					}
@@ -149,7 +148,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.IterateMetaRule:
 			if len(ah.Subs) > 0 {
-				name := strings.TrimSpace(c.shortcutVarString(ah))
+				name := strings.TrimSpace(c.shortcutVarString(callStack, ah))
 				if (strings.HasPrefix(name, `"`) && strings.HasSuffix(name, `"`)) || (strings.HasPrefix(name, `'`) && strings.HasSuffix(name, `'`)) {
 					name = name[1 : len(name)-1]
 				}
@@ -163,7 +162,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 						c.executeShortcut(callStack, ah.Subs, append(append([]int{}, repeats...), r.Permutation()), nameFmt)
 					}
 				} else {
-					c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), &ah)
+					c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), callStack, &ah)
 				}
 			}
 		case shortcuts.IterateCollectedRules:
@@ -183,13 +182,13 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 		case shortcuts.Stop:
 			c.stop()
 		case shortcuts.Export:
-			c.shortcutErrorLogger.Error(c.export(), &ah)
+			c.shortcutErrorLogger.Error(c.export(), callStack, &ah)
 		case shortcuts.ExportImage:
 			c.stop()
 			if ah.HasOperand {
-				c.shortcutErrorLogger.Error(c.exportImage(c.shortcutMetadata(c.shortcutVarString(ah))), &ah)
+				c.shortcutErrorLogger.Error(c.exportImage(c.shortcutMetadata(c.shortcutVarString(callStack, ah))), callStack, &ah)
 			} else {
-				c.shortcutErrorLogger.Error(c.exportImage(nil), &ah)
+				c.shortcutErrorLogger.Error(c.exportImage(nil), callStack, &ah)
 			}
 		case shortcuts.Clear:
 			c.clear()
@@ -218,7 +217,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 					}
 				})
 			case ah.HasOperand:
-				if n, err := c.shortcutVarIntRange(ah, 1, 9999); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 1, 9999); err == nil {
 					c.shortcutSettingChange(func(settings *settings.Settings) {
 						settings.StepAheadBy = n
 					})
@@ -228,7 +227,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.Randomize:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.randomize(n)
 				}
 			} else {
@@ -236,7 +235,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RandomizePopulation:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.randomizePopulation(n)
 				}
 			} else {
@@ -257,7 +256,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 					}
 				})
 			case ah.HasOperand:
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.shortcutSettingChange(func(settings *settings.Settings) {
 						settings.Randomization = n
 					})
@@ -265,7 +264,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RandomChanges:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.randomChanges(n)
 				}
 			} else {
@@ -273,7 +272,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RandomAdditions:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.randomAdditions(n)
 				}
 			} else {
@@ -281,7 +280,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RandomCull:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntRange(ah, 0, 100); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 100); err == nil {
 					c.randomCull(n)
 				}
 			} else {
@@ -302,7 +301,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 					}
 				})
 			case ah.HasOperand:
-				if n, err := c.shortcutVarIntRange(ah, 0, 2000); err == nil {
+				if n, err := c.shortcutVarIntRange(callStack, ah, 0, 2000); err == nil {
 					c.shortcutSettingChange(func(settings *settings.Settings) {
 						settings.StepDelay = n
 					})
@@ -315,11 +314,11 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			case ah.IsDec:
 				c.permutationDecrement()
 			case ah.HasOperand:
-				if n, err := c.shortcutVarInt(ah); err == nil {
+				if n, err := c.shortcutVarInt(callStack, ah); err == nil {
 					if r, err := logic.NewRuleFromPermutation(n); err == nil {
 						c.setRule(r)
 					} else {
-						c.shortcutErrorLogger.Error(err, &ah)
+						c.shortcutErrorLogger.Error(err, callStack, &ah)
 					}
 				}
 			}
@@ -330,11 +329,11 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			case ah.IsDec:
 				c.integerDecrement()
 			case ah.HasOperand:
-				if n, err := c.shortcutVarInt(ah); err == nil {
+				if n, err := c.shortcutVarInt(callStack, ah); err == nil {
 					if r, err := logic.NewRuleFromInteger(n); err == nil {
 						c.setRule(r)
 					} else {
-						c.shortcutErrorLogger.Error(err, &ah)
+						c.shortcutErrorLogger.Error(err, callStack, &ah)
 					}
 				}
 			}
@@ -345,7 +344,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			case ah.IsDec:
 				c.permutationDecrementBorn()
 			case ah.HasOperand:
-				c.shortcutBornWith(ah)
+				c.shortcutBornWith(callStack, ah)
 			}
 		case shortcuts.SurvivesWith:
 			switch {
@@ -354,16 +353,16 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			case ah.IsDec:
 				c.permutationDecrementSurvives()
 			case ah.HasOperand:
-				c.shortcutSurvivesWith(ah)
+				c.shortcutSurvivesWith(callStack, ah)
 			}
 		case shortcuts.RunRecipe:
 			if ah.HasOperand {
-				if filename, err := resolveSavePath(c.shortcutVarString(ah)); err == nil {
+				if filename, err := resolveSavePath(c.shortcutVarString(callStack, ah)); err == nil {
 					if err = c.runRecipeFile(filename); err != nil {
-						c.shortcutErrorLogger.Error(err, &ah)
+						c.shortcutErrorLogger.Error(err, callStack, &ah)
 					}
 				} else {
-					c.shortcutErrorLogger.Error(err, &ah)
+					c.shortcutErrorLogger.Error(err, callStack, &ah)
 				}
 			} else if c.gridRecipes != nil {
 				c.stop()
@@ -373,7 +372,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			c.shortcutJavascript(ah, callStack)
 		case shortcuts.Record:
 			if ah.HasOperand {
-				if b, err := c.shortcutVarBool(ah); err == nil {
+				if b, err := c.shortcutVarBool(callStack, ah); err == nil {
 					c.setInstrumentationRecord(b)
 				}
 			} else {
@@ -381,7 +380,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RepeatDetect:
 			if ah.HasOperand {
-				if b, err := c.shortcutVarBool(ah); err == nil {
+				if b, err := c.shortcutVarBool(callStack, ah); err == nil {
 					c.setInstrumentationRepeat(b)
 				}
 			} else {
@@ -389,7 +388,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.HeatMap:
 			if ah.HasOperand {
-				hmt := logic.HeatMapperTypeFrom(c.shortcutVarString(ah))
+				hmt := logic.HeatMapperTypeFrom(c.shortcutVarString(callStack, ah))
 				c.setInstrumentationHeatMapper(hmt)
 			} else {
 				c.setInstrumentationHeatMapper(logic.ActivityHeatMapper)
@@ -398,12 +397,12 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			c.stop()
 			var errs []error
 			if ah.HasOperand {
-				errs = c.saveHeatMapImage(c.shortcutMetadata(c.shortcutVarString(ah)))
+				errs = c.saveHeatMapImage(c.shortcutMetadata(c.shortcutVarString(callStack, ah)))
 			} else {
 				errs = c.saveHeatMapImage(nil)
 			}
 			for _, err := range errs {
-				c.shortcutErrorLogger.Error(err, &ah)
+				c.shortcutErrorLogger.Error(err, callStack, &ah)
 			}
 		case shortcuts.HeatMapReveal:
 			c.stop()
@@ -414,7 +413,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 			}
 		case shortcuts.RepeatDetectSave:
 			c.stop()
-			c.shortcutErrorLogger.Error(c.saveRepeatDetect(), &ah)
+			c.shortcutErrorLogger.Error(c.saveRepeatDetect(), callStack, &ah)
 		case shortcuts.AnimationSave:
 			c.stop()
 			recorder := c.instrumentRecord
@@ -446,20 +445,20 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 		case shortcuts.NextCollectedRule:
 			c.shortcutCollectedRuleMove(true)
 		case shortcuts.Call:
-			subName := c.shortcutVarString(ah)
+			subName := c.shortcutVarString(callStack, ah)
 			if lines, ok := c.settings.Shortcuts[subName]; ok {
 				sub, errs := shortcuts.ParseShortcut(subName, lines)
 				for _, err := range errs {
-					c.shortcutErrorLogger.Warn("shortcut parse error", &ah, "call", subName, "error", err.Error())
+					c.shortcutErrorLogger.Warn("shortcut parse error", callStack, &ah, "call", subName, "error", err.Error())
 				}
 				if len(sub.Actions) == 0 {
-					c.shortcutErrorLogger.Warn("no actions on called shortcut", &ah, "call", subName)
+					c.shortcutErrorLogger.Warn("no actions on called shortcut", callStack, &ah, "call", subName)
 				} else {
 					ncs := append([]string{}, callStack...)
 					c.executeShortcut(append(ncs, subName), sub.Actions, repeats, nameFmt)
 				}
 			} else {
-				c.shortcutErrorLogger.Error(fmt.Errorf("unknown shortcut %q", subName), &ah)
+				c.shortcutErrorLogger.Error(fmt.Errorf("unknown shortcut %q", subName), callStack, &ah)
 			}
 		case shortcuts.If:
 			if c.shortcutConditionEvaluate(ah.Operand, repeats) {
@@ -487,7 +486,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				return
 			}
 		case shortcuts.Variable:
-			c.shortcutVariable(ah, repeats)
+			c.shortcutVariable(callStack, ah, repeats)
 		case shortcuts.ClearVariable:
 			c.shortcutSettingChange(func(settings *settings.Settings) {
 				c.settings.ShortcutVariables.Delete(ah.Operand)
@@ -505,7 +504,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				})
 			}
 		case shortcuts.ButtonAssign:
-			btn := c.shortcutVarString(ah)
+			btn := c.shortcutVarString(callStack, ah)
 			if parts := strings.SplitN(btn, "=", 2); len(parts) == 2 && isValidButton(parts[0]) {
 				btn = parts[0]
 				if len(parts[1]) == 0 {
@@ -525,7 +524,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				})
 			}
 		case shortcuts.Zoom:
-			if n, err := c.shortcutVarIntRange(ah, 10, 1000); err == nil {
+			if n, err := c.shortcutVarIntRange(callStack, ah, 10, 1000); err == nil {
 				c.zoom(n)
 			}
 		case shortcuts.Name:
@@ -533,75 +532,75 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 		case shortcuts.NameReset:
 			nameFmt = ah.Operand
 		case shortcuts.StepAheadBy:
-			if n, err := c.shortcutVarIntMin(ah, 0); err == nil {
+			if n, err := c.shortcutVarIntMin(callStack, ah, 0); err == nil {
 				c.stepAheadBy(n)
 			}
 		case shortcuts.StepBackBy:
-			if n, err := c.shortcutVarIntMin(ah, 0); err == nil {
+			if n, err := c.shortcutVarIntMin(callStack, ah, 0); err == nil {
 				c.skipBackBy(n)
 			}
 		case shortcuts.MaxAdjacents:
-			if n, err := c.shortcutVarIntRange(ah, 0, 8); err == nil {
+			if n, err := c.shortcutVarIntRange(callStack, ah, 0, 8); err == nil {
 				c.maximumAdjacents(n)
 			}
 		case shortcuts.Rule:
-			if r, ok := logic.Rules[c.shortcutVarString(ah)]; ok {
+			if r, ok := logic.Rules[c.shortcutVarString(callStack, ah)]; ok {
 				c.setRule(r)
-			} else if r, err := logic.NewRuleRle("", c.shortcutVarString(ah)); err == nil {
+			} else if r, err := logic.NewRuleRle("", c.shortcutVarString(callStack, ah)); err == nil {
 				c.setRule(r)
 			} else {
-				c.shortcutErrorLogger.Error(err, &ah)
+				c.shortcutErrorLogger.Error(err, callStack, &ah)
 			}
 		case shortcuts.WrapMode:
-			if wm := logic.WrapModeFromString(c.shortcutVarString(ah), -1); wm != -1 {
+			if wm := logic.WrapModeFromString(c.shortcutVarString(callStack, ah), -1); wm != -1 {
 				c.setWrapMode(wm)
 			} else {
-				c.shortcutErrorLogger.Error(errors.New("invalid/unkown wrap mode"), &ah)
+				c.shortcutErrorLogger.Error(errors.New("invalid/unkown wrap mode"), callStack, &ah)
 			}
 		case shortcuts.BoundaryMode:
-			if bm := logic.BoundaryModeFromString(c.shortcutVarString(ah), -1); bm != -1 {
+			if bm := logic.BoundaryModeFromString(c.shortcutVarString(callStack, ah), -1); bm != -1 {
 				c.setBoundaryMode(bm)
 			} else {
-				c.shortcutErrorLogger.Error(errors.New("invalid/unkown boundary mode"), &ah)
+				c.shortcutErrorLogger.Error(errors.New("invalid/unkown boundary mode"), callStack, &ah)
 			}
 		case shortcuts.Sleep:
 			if ah.HasOperand {
-				if n, err := c.shortcutVarIntMin(ah, 0); err == nil && n > 0 {
+				if n, err := c.shortcutVarIntMin(callStack, ah, 0); err == nil && n > 0 {
 					time.Sleep(time.Duration(n) * time.Millisecond)
 				}
 			} else {
 				time.Sleep(1 * time.Second)
 			}
 		case shortcuts.GridSize:
-			if dims := strings.Split(strings.ToLower(c.shortcutVarString(ah)), "x"); len(dims) == 2 {
+			if dims := strings.Split(strings.ToLower(c.shortcutVarString(callStack, ah)), "x"); len(dims) == 2 {
 				if wd, err := strconv.Atoi(dims[0]); err == nil && wd > 2 && wd <= 99999 {
 					if ht, err := strconv.Atoi(dims[1]); err == nil && ht > 2 && ht <= 99999 {
 						c.gridResize(ht, wd)
 					} else if err != nil {
-						c.shortcutErrorLogger.Error(err, &ah)
+						c.shortcutErrorLogger.Error(err, callStack, &ah)
 					} else {
-						c.shortcutErrorLogger.Error(errors.New("value is out of range (3-99999)"), &ah)
+						c.shortcutErrorLogger.Error(errors.New("value is out of range (3-99999)"), callStack, &ah)
 					}
 				} else if err != nil {
-					c.shortcutErrorLogger.Error(err, &ah)
+					c.shortcutErrorLogger.Error(err, callStack, &ah)
 				} else {
-					c.shortcutErrorLogger.Error(errors.New("value is out of range (3-99999)"), &ah)
+					c.shortcutErrorLogger.Error(errors.New("value is out of range (3-99999)"), callStack, &ah)
 				}
 			} else {
-				c.shortcutErrorLogger.Error(errors.New("invalid dimensions (must be wXh)"), &ah)
+				c.shortcutErrorLogger.Error(errors.New("invalid dimensions (must be wXh)"), callStack, &ah)
 			}
 		case shortcuts.GridHeight:
-			if n, err := c.shortcutVarIntRange(ah, 3, 99999); err == nil {
+			if n, err := c.shortcutVarIntRange(callStack, ah, 3, 99999); err == nil {
 				c.gridResize(n, c.settings.Width)
 			}
 		case shortcuts.GridWidth:
-			if n, err := c.shortcutVarIntRange(ah, 3, 99999); err == nil {
+			if n, err := c.shortcutVarIntRange(callStack, ah, 3, 99999); err == nil {
 				c.gridResize(c.settings.Height, n)
 			}
 		case shortcuts.HeatMapColors:
 			clrs := make([]color.NRGBA, 0)
 			for s := range strings.SplitSeq(ah.Operand, ";") {
-				if clr, ok := parseColor(c.shortcutResolveVar(s, ah)); ok {
+				if clr, ok := parseColor(c.shortcutResolveVar(s, callStack, ah)); ok {
 					clrs = append(clrs, clr)
 				}
 			}
@@ -615,7 +614,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				})
 			}
 		case shortcuts.NextMetaRule:
-			mrs := c.shortcutVarString(ah)
+			mrs := c.shortcutVarString(callStack, ah)
 			if strings.HasPrefix(mrs, `"`) && strings.HasSuffix(mrs, `"`) && len(mrs) > 2 {
 				name := mrs[1 : len(mrs)-1]
 				if named, ok := c.settings.MetaRules[name]; ok {
@@ -634,10 +633,10 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 					}
 				}
 			} else {
-				c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), &ah)
+				c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), callStack, &ah)
 			}
 		case shortcuts.PreviousMetaRule:
-			mrs := c.shortcutVarString(ah)
+			mrs := c.shortcutVarString(callStack, ah)
 			if strings.HasPrefix(mrs, `"`) && strings.HasSuffix(mrs, `"`) && len(mrs) > 2 {
 				name := mrs[1 : len(mrs)-1]
 				if named, ok := c.settings.MetaRules[name]; ok {
@@ -656,7 +655,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 					}
 				}
 			} else {
-				c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), &ah)
+				c.shortcutErrorLogger.Error(fmt.Errorf("parse meta rule: %w", err), callStack, &ah)
 			}
 		case shortcuts.Log:
 			c.shortcutLog(ah.Operand, repeats)
@@ -667,15 +666,15 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				c.setShortcutsStatus("", repeats, true)
 			}
 		case shortcuts.Borders:
-			if b, err := c.shortcutVarBool(ah); err == nil {
+			if b, err := c.shortcutVarBool(callStack, ah); err == nil {
 				c.setCellBorders(b)
 			}
 		case shortcuts.CellSize:
-			if n, err := c.shortcutVarIntRange(ah, 1, 100); err == nil {
+			if n, err := c.shortcutVarIntRange(callStack, ah, 1, 100); err == nil {
 				c.setCellSize(n)
 			}
 		case shortcuts.CellColorAlive:
-			if clr, ok := parseColor(c.shortcutVarString(ah)); ok {
+			if clr, ok := parseColor(c.shortcutVarString(callStack, ah)); ok {
 				c.stop()
 				c.shortcutSettingChange(func(settings *settings.Settings) {
 					settings.CellAliveColor = clr
@@ -683,7 +682,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				c.gridHolder.grid.Draw()
 			}
 		case shortcuts.CellColorDead:
-			if clr, ok := parseColor(c.shortcutVarString(ah)); ok {
+			if clr, ok := parseColor(c.shortcutVarString(callStack, ah)); ok {
 				c.stop()
 				c.shortcutSettingChange(func(settings *settings.Settings) {
 					settings.CellDeadColor = clr
@@ -691,7 +690,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				c.gridHolder.grid.Draw()
 			}
 		case shortcuts.CellColorBorder:
-			if clr, ok := parseColor(c.shortcutVarString(ah)); ok {
+			if clr, ok := parseColor(c.shortcutVarString(callStack, ah)); ok {
 				c.stop()
 				c.shortcutSettingChange(func(settings *settings.Settings) {
 					settings.CellBorderColor = clr
@@ -699,7 +698,7 @@ func (c *Core) executeShortcut(callStack []string, actions []shortcuts.ActionHol
 				c.gridHolder.grid.Draw()
 			}
 		case shortcuts.AnimationFormat:
-			if strings.ToLower(c.shortcutVarString(ah)) == "mp4" && animator.Mp4Available() {
+			if strings.ToLower(c.shortcutVarString(callStack, ah)) == "mp4" && animator.Mp4Available() {
 				c.shortcutSettingChange(func(settings *settings.Settings) {
 					settings.AnimationFormat = "mp4"
 				})
@@ -741,9 +740,9 @@ func (c *Core) shortcutSettingChange(fn func(settings *settings.Settings)) {
 	fn(c.settings)
 }
 
-func (c *Core) shortcutBornWith(ah shortcuts.ActionHolder) {
+func (c *Core) shortcutBornWith(callStack []string, ah shortcuts.ActionHolder) {
 	bw, sw := c.gridHolder.grid.Rule().BornWith(), c.gridHolder.grid.Rule().SurvivesWith()
-	s := c.shortcutVarString(ah)
+	s := c.shortcutVarString(callStack, ah)
 	if after, ok := strings.CutPrefix(s, "|"); ok {
 		var sb strings.Builder
 		for i := range 9 {
@@ -790,13 +789,13 @@ func (c *Core) shortcutBornWith(ah shortcuts.ActionHolder) {
 	if r, err := logic.NewRuleRle("", "B"+bw+"/S"+sw); err == nil {
 		c.setRule(r)
 	} else {
-		c.shortcutErrorLogger.Error(err, &ah)
+		c.shortcutErrorLogger.Error(err, callStack, &ah)
 	}
 }
 
-func (c *Core) shortcutSurvivesWith(ah shortcuts.ActionHolder) {
+func (c *Core) shortcutSurvivesWith(callStack []string, ah shortcuts.ActionHolder) {
 	bw, sw := c.gridHolder.grid.Rule().BornWith(), c.gridHolder.grid.Rule().SurvivesWith()
-	s := c.shortcutVarString(ah)
+	s := c.shortcutVarString(callStack, ah)
 	if after, ok := strings.CutPrefix(s, "|"); ok {
 		var sb strings.Builder
 		for i := range 9 {
@@ -843,7 +842,7 @@ func (c *Core) shortcutSurvivesWith(ah shortcuts.ActionHolder) {
 	if r, err := logic.NewRuleRle("", "B"+bw+"/S"+sw); err == nil {
 		c.setRule(r)
 	} else {
-		c.shortcutErrorLogger.Error(err, &ah)
+		c.shortcutErrorLogger.Error(err, callStack, &ah)
 	}
 }
 

@@ -16,40 +16,28 @@ func (c *Core) shortcutLog(msgf string, repeats []int) {
 	_, _ = c.shortcutLogger.Write([]byte(msg))
 }
 
-func (c *Core) setupShortcutLogger(intercepts ...io.Writer) *shortcutsLogger {
+func (c *Core) setupShortcutLogger() {
 	if fp, err := resolveSavePath("./output.log"); err == nil {
-		var aw io.Writer
-		if len(intercepts) > 0 {
-			aw = io.MultiWriter(intercepts...)
-		}
-		return &shortcutsLogger{
-			filename:   fp,
-			additional: aw,
+		c.shortcutLogger = &shortcutsLogger{
+			filename: fp,
 		}
 	}
-	return nil
 }
 
-func (c *Core) setupShortcutErrorLogger(intercepts ...io.Writer) *shortcutsLogger {
+func (c *Core) setupShortcutErrorLogger() {
 	if fp, err := resolveSavePath("./errors.log"); err == nil {
 		el := &shortcutsLogger{
 			filename: fp,
 		}
 		w := io.Writer(el)
-		if len(intercepts) > 0 {
-			w = io.MultiWriter(append([]io.Writer{w}, intercepts...)...)
-		}
 		el.logger = slog.New(slog.NewJSONHandler(w, nil))
-		return el
+		c.shortcutErrorLogger = el
 	}
-	return nil
 }
 
 type shortcutsLogger struct {
-	filename   string
-	additional io.Writer
-	logger     *slog.Logger
-	callStack  []string
+	filename string
+	logger   *slog.Logger
 }
 
 func (l *shortcutsLogger) Write(p []byte) (n int, err error) {
@@ -60,20 +48,17 @@ func (l *shortcutsLogger) Write(p []byte) (n int, err error) {
 			}()
 			return f.Write(p)
 		}
-		if l.additional != nil {
-			_, _ = l.additional.Write(p)
-		}
 	}
 	return n, err
 }
 
-func (l *shortcutsLogger) Error(err error, ah *shortcuts.ActionHolder, addArgs ...any) {
+func (l *shortcutsLogger) Error(err error, callStack []string, ah *shortcuts.ActionHolder, addArgs ...any) {
 	if err != nil && l != nil && l.logger != nil {
 		args := make([]any, 0)
-		if len(l.callStack) > 0 {
-			args = append(args, "shortcut", l.callStack[len(l.callStack)-1])
-			if len(l.callStack) > 1 {
-				args = append(args, "call-stack", strings.Join(l.callStack, " "))
+		if len(callStack) > 0 {
+			args = append(args, "shortcut", callStack[len(callStack)-1])
+			if len(callStack) > 1 {
+				args = append(args, "call-stack", strings.Join(callStack, " "))
 			}
 		}
 		args = append(args, addArgs...)
@@ -94,12 +79,12 @@ func (l *shortcutsLogger) Error(err error, ah *shortcuts.ActionHolder, addArgs .
 	}
 }
 
-func (l *shortcutsLogger) Warn(msg string, ah *shortcuts.ActionHolder, args ...any) {
+func (l *shortcutsLogger) Warn(msg string, callStack []string, ah *shortcuts.ActionHolder, args ...any) {
 	if l != nil && l.logger != nil {
-		if len(l.callStack) > 0 {
-			args = append(args, "shortcut", l.callStack[len(l.callStack)-1])
-			if len(l.callStack) > 1 {
-				args = append(args, "call-stack", strings.Join(l.callStack, " "))
+		if len(callStack) > 0 {
+			args = append(args, "shortcut", callStack[len(callStack)-1])
+			if len(callStack) > 1 {
+				args = append(args, "call-stack", strings.Join(callStack, " "))
 			}
 		}
 		if ah != nil {

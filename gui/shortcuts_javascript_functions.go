@@ -59,7 +59,7 @@ func (js *javascript) registerFunctions() {
 				}
 				v, err := fn(js, call.Arguments, true)
 				if err != nil {
-					js.core.shortcutErrorLogger.Error(err, &js.ah, jsCallInfo(js.rt, name)...)
+					js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
 					if js.rt.Get("exceptions").ToBoolean() {
 						panic(js.rt.ToValue(err.Error()))
 					}
@@ -79,7 +79,7 @@ func (js *javascript) registerFunctions() {
 			}
 			v, err := fn(js, call.Arguments)
 			if err != nil {
-				js.core.shortcutErrorLogger.Error(err, &js.ah, jsCallInfo(js.rt, name)...)
+				js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
 				if js.rt.Get("exceptions").ToBoolean() {
 					panic(js.rt.ToValue(err.Error()))
 				}
@@ -104,7 +104,7 @@ func (js *javascript) wrapFunction(name string, fn func(*javascript, []goja.Valu
 		}
 		v, err := fn(js, call.Arguments, false)
 		if err != nil {
-			js.core.shortcutErrorLogger.Error(err, &js.ah, jsCallInfo(js.rt, name)...)
+			js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
 			if js.rt.Get("exceptions").ToBoolean() {
 				panic(js.rt.ToValue(err.Error()))
 			}
@@ -115,69 +115,6 @@ func (js *javascript) wrapFunction(name string, fn func(*javascript, []goja.Valu
 		return goja.Undefined()
 	}
 }
-
-/*
-func (c *Core) registerJavascriptFunctions(rt *goja.Runtime, ah shortcuts.ActionHolder, basePath string, callStack []string) {
-	_ = rt.Set("callStack", slices.Clone(callStack))
-	registerJavascriptImages(c, rt, ah, basePath)
-	registerJavascriptHttp(c, rt, ah)
-	objs := make(map[string]*goja.Object)
-	for name, fn := range jsFunctions {
-		if objName, mName, ok := strings.Cut(name, "."); ok {
-			obj, ok := objs[objName]
-			if !ok {
-				obj = rt.NewObject()
-				objs[objName] = obj
-			}
-			_ = obj.Set(mName, c.wrapJavascriptFunc(name, fn, rt, ah, basePath))
-		} else {
-			_ = rt.Set(name, c.wrapJavascriptFunc(name, fn, rt, ah, basePath))
-		}
-		if cName, ok := jsConstructors[name]; ok {
-			_ = rt.Set(cName, func(call goja.ConstructorCall) *goja.Object {
-				if !c.isShortcutsRunning() {
-					rt.Interrupt(nil)
-					return nil
-				}
-				v, err := fn(c, rt, call.Arguments, jsPath(basePath), true)
-				if err != nil {
-					c.shortcutErrorLogger.Error(err, &ah, jsCallInfo(rt, name)...)
-					if rt.Get("exceptions").ToBoolean() {
-						panic(rt.ToValue(err.Error()))
-					}
-				}
-				if v != nil {
-					return rt.ToValue(v).ToObject(rt)
-				}
-				return nil
-			})
-		}
-	}
-	for k, v := range objs {
-		_ = rt.Set(k, v)
-	}
-}
-
-func (c *Core) wrapJavascriptFunc(name string, fn func(*Core, *goja.Runtime, []goja.Value, jsPath, bool) (any, error), rt *goja.Runtime, ah shortcuts.ActionHolder, basePath string) func(goja.FunctionCall) goja.Value {
-	return func(call goja.FunctionCall) goja.Value {
-		if !c.isShortcutsRunning() {
-			rt.Interrupt(nil)
-			return nil
-		}
-		v, err := fn(c, rt, call.Arguments, jsPath(basePath), false)
-		if err != nil {
-			c.shortcutErrorLogger.Error(err, &ah, jsCallInfo(rt, name)...)
-			if rt.Get("exceptions").ToBoolean() {
-				panic(rt.ToValue(err.Error()))
-			}
-		}
-		if v != nil {
-			return rt.ToValue(v)
-		}
-		return goja.Undefined()
-	}
-}
-*/
 
 type jsPath string
 
@@ -1680,7 +1617,7 @@ var jsFunctions = map[string]func(*javascript, []goja.Value, bool) (any, error){
 			}
 			err = errors.New(sb.String())
 		}
-		js.core.shortcutErrorLogger.Error(err, nil, jsCallInfo(js.rt, "console.error")...)
+		js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, "console.error")...)
 		return nil, nil
 	},
 	"console.warn": func(js *javascript, args []goja.Value, _ bool) (any, error) {
@@ -1698,7 +1635,7 @@ var jsFunctions = map[string]func(*javascript, []goja.Value, bool) (any, error){
 			}
 			msg = sb.String()
 		}
-		js.core.shortcutErrorLogger.Warn(msg, nil, jsCallInfo(js.rt, "console.warn")...)
+		js.core.shortcutErrorLogger.Warn(msg, js.callStack, &js.ah, jsCallInfo(js.rt, "console.warn")...)
 		return nil, nil
 	},
 	// files...
@@ -2152,6 +2089,13 @@ func (s *StatisticsInstrumentWrapper) Latest() *logic.StepStatistic {
 	if s.core.instrumentStatistics != nil {
 		result := s.core.instrumentStatistics.Latest()
 		return &result
+	}
+	return nil
+}
+
+func (s *StatisticsInstrumentWrapper) Last(n int) []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.Last(n)
 	}
 	return nil
 }
