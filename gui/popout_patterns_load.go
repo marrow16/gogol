@@ -66,7 +66,7 @@ func (p *loadPatternsPopout) loadPatterns() {
 }
 
 func (p *loadPatternsPopout) ellipsisClicked() {
-	p.core.showFileFinder("Select Pattern(s)", []string{".rle"}, true, func(path string) {
+	p.core.showFileFinder("Load Pattern(s)", []string{".rle"}, true, func(path string) {
 		p.path.SetText(path)
 		p.setFocused = true
 	}, func() {
