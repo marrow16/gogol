@@ -1,7 +1,7 @@
 // turn exceptions on...
 exceptions = true;
 
-const ps = require('./plotStatistics');
+const ps = require('./plotStatistics.js');
 // restore show plot settings...
 ps.plotPopulation(parseBool(variable("plotPopulation")));
 ps.plotChanges(parseBool(variable("plotChanges")));
@@ -92,4 +92,4 @@ dlg.OnTimer(250, (res, dlg) => {
     ps.update();
     dlg.Invalidate();
 });
-dlg.ShowWindow({width: 500, height: 140, top: true, autoSize: true});
+dlg.ShowWindow({padding: 4, top: true, autoSize: true});

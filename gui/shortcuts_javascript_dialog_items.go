@@ -715,7 +715,7 @@ func (i *dialogItemString) response(response map[string]any) {
 	}
 }
 
-func (i *dialogItemString) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemString) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
 	if len(i.label) > 0 {
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
@@ -792,7 +792,7 @@ func (i *dialogItemInt) response(response map[string]any) {
 	}
 }
 
-func (i *dialogItemInt) layout(gtx layout.Context, dlg *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemInt) layout(gtx layout.Context, _ *shortcutPromptDialog, _ map[string]any, _ image.Point, labelWidth int) layout.Dimensions {
 	if len(i.label) > 0 {
 		return flexHorizontal(10,
 			rigidLabel(i.label, text.End, font.Bold, labelWidth),
@@ -2048,11 +2048,11 @@ func (i *dialogItemIconButton) getControl(name string) (any, bool) {
 	return i, name == i.name
 }
 
-func (i *dialogItemIconButton) response(res map[string]any) {
+func (i *dialogItemIconButton) response(_ map[string]any) {
 	// do nothing
 }
 
-func (i *dialogItemIconButton) layout(gtx layout.Context, dlg *shortcutPromptDialog, response map[string]any, txtDims image.Point, labelWidth int) layout.Dimensions {
+func (i *dialogItemIconButton) layout(gtx layout.Context, dlg *shortcutPromptDialog, response map[string]any, _ image.Point, _ int) layout.Dimensions {
 	if i.button.Clicked(gtx) && i.onClick != nil {
 		if dlg.jsCall(i.onClick, response) {
 			dlg.submit(response, i.label)
@@ -3496,6 +3496,22 @@ func (j jsItemDecoder) isString(name string) (string, bool) {
 	return "", false
 }
 
+func (j jsItemDecoder) isDp(name string) (unit.Dp, bool) {
+	if rv, ok := j[name]; ok {
+		switch v := rv.(type) {
+		case int:
+			return unit.Dp(v), true
+		case int64:
+			return unit.Dp(v), true
+		case float64:
+			return unit.Dp(v), true
+		case float32:
+			return unit.Dp(v), true
+		}
+	}
+	return 0, false
+}
+
 func (j jsItemDecoder) integer(name string, def int) int {
 	if rv, ok := j[name]; ok {
 		switch v := rv.(type) {
@@ -3636,14 +3652,7 @@ func (j jsItemDecoder) whenFunc(dlg *shortcutPromptDialog) func(data map[string]
 		switch vt := v.(type) {
 		case func(goja.FunctionCall) goja.Value:
 			return func(data map[string]any, dlg *shortcutPromptDialog) (result bool) {
-				defer func() {
-					if r := recover(); r != nil {
-						result = false
-						dlg.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), dlg.js.callStack, &dlg.js.ah)
-					}
-				}()
-				val := vt(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{dlg.js.rt.ToValue(data), dlg.wrapper}})
-				return val.ToBoolean()
+				return dlg.jsCall(vt, data)
 			}
 		case string:
 			if strings.HasPrefix(vt, "$") {

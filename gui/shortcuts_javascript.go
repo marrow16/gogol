@@ -40,16 +40,6 @@ func (c *Core) shortcutJavascript(ah shortcuts.ActionHolder, callStack []string)
 	}
 }
 
-func runJavascript(rt *goja.Runtime, src string) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("%v", r)
-		}
-	}()
-	_, err = rt.RunString(src)
-	return err
-}
-
 type javascript struct {
 	core      *Core
 	rt        *goja.Runtime

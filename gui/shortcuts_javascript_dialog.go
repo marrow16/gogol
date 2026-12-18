@@ -3,7 +3,6 @@ package gui
 import (
 	"errors"
 	"fmt"
-	"gioui.org/app"
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
@@ -31,7 +30,6 @@ func newShortcutPromptDialog(js *javascript, prompt string, def []any) (*shortcu
 		labels:    make([]string, 0, len(def)),
 		setValues: make(map[string]any),
 		hidden:    make(map[string]bool),
-		window:    window,
 	}
 	okLabel := "Ok"
 	cancelLabel := "Cancel"
@@ -135,7 +133,7 @@ type shortcutPromptDialog struct {
 	onTimer          *time.Timer
 	copyBuffer       string
 	mutex            sync.RWMutex
-	window           *app.Window
+	window           *javascriptWindow
 }
 
 func (d *shortcutPromptDialog) copySetValues() map[string]any {
@@ -199,7 +197,9 @@ func (d *shortcutPromptDialog) layout(gtx layout.Context) layout.Dimensions {
 
 func (d *shortcutPromptDialog) invalidate() {
 	if d.window != nil {
-		d.window.Invalidate()
+		d.window.invalidate()
+	} else {
+		window.Invalidate()
 	}
 }
 
@@ -213,7 +213,7 @@ func (d *shortcutPromptDialog) changed(name string, value any) {
 func (d *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
 	defer func() {
 		if r := recover(); r != nil {
-			d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), d.js.callStack, &d.js.ah)
+			//d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), d.js.callStack, &d.js.ah)
 		}
 	}()
 	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.js.rt.ToValue(response), d.wrapper}})
@@ -492,11 +492,11 @@ func (d *shortcutPromptDialog) OnTimer(args ...any) any {
 }
 
 func (d *shortcutPromptDialog) inWindow() bool {
-	return d.window != window
+	return d.window != nil
 }
 
 func (d *shortcutPromptDialog) inWindowRunning() bool {
-	return d.window != nil && d.window != window
+	return d.window != nil && d.window.showing()
 }
 
 func (d *shortcutPromptDialog) Activate() any {
@@ -516,4 +516,58 @@ func (d *shortcutPromptDialog) Activate() any {
 		d.js.core.shortcutErrorLogger.Error(errors.New("prompt already active"), d.js.callStack, &d.js.ah, jsCallInfo(d.js.rt, ".Activate()")...)
 	}
 	return nil
+}
+
+func (d *shortcutPromptDialog) InWindow() bool {
+	return d.inWindow()
+}
+
+func (d *shortcutPromptDialog) Raise() {
+	if d.inWindow() {
+		d.window.raise()
+	}
+}
+
+func (d *shortcutPromptDialog) Top(args ...any) {
+	if d.inWindow() {
+		top := true
+		if len(args) > 0 {
+			if v, ok := args[0].(bool); ok {
+				top = v
+			}
+		}
+		d.window.toTop(top)
+	}
+}
+
+func (d *shortcutPromptDialog) Close() {
+	if d.inWindow() {
+		d.window.close()
+	} else {
+		d.escape()
+	}
+}
+
+func (d *shortcutPromptDialog) Minimize() {
+	if d.inWindow() {
+		d.window.minimize()
+	}
+}
+
+func (d *shortcutPromptDialog) Maximize() {
+	if d.inWindow() {
+		d.window.maximize()
+	}
+}
+
+func (d *shortcutPromptDialog) UnMaximize() {
+	if d.inWindow() {
+		d.window.unMaximize()
+	}
+}
+
+func (d *shortcutPromptDialog) FullScreen() {
+	if d.inWindow() {
+		d.window.fullScreen()
+	}
 }

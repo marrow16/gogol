@@ -6,7 +6,7 @@
 // turn exceptions on...
 exceptions = true;
 
-const ps = require('./plotStatistics');
+const ps = require('./plotStatistics.js');
 // restore show plot settings...
 ps.plotPopulation(parseBool(variable("plotPopulation")));
 ps.plotChanges(parseBool(variable("plotChanges")));
@@ -456,6 +456,9 @@ const dialog = [
             {
                 type: "group",
                 horizontal: true,
+                when: (res, dlg) => {
+                    return res[ctrlLiveHeatmap];
+                },
                 items: [
                     {
                         type: "button",
