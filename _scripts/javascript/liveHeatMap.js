@@ -23,7 +23,7 @@ let imageLiveHeatMap = new Image(width, height);
 
 function updateHeatMap(dlg) {
     const wd = gridWidth(), ht = gridHeight();
-    if (width != wd || height != ht) {
+    if (width !== wd || height !== ht) {
         width = wd;
         height = ht;
         const ctrl = dlg.Control("liveHeatmapImage");
@@ -31,7 +31,10 @@ function updateHeatMap(dlg) {
         ctrl.SetImage(imageLiveHeatMap);
         ctrl.Width(width * zoom);
     }
-    imageLiveHeatMap.DrawImage(0, 0, heatMapImage({cellSize: 1}, heatMapType));
+    const upd = heatMapImage({cellSize: 1}, heatMapType);
+    if (upd) {
+        imageLiveHeatMap.DrawImage(0, 0, upd);
+    }
 }
 
 const dlgDef = [
@@ -45,6 +48,23 @@ const dlgDef = [
                     break;
             }
         }
+    },
+    {
+        type: "group",
+        horizontal: true,
+        items: [
+            {
+                type: "iconButton",
+                image: "close",
+                onClick: (res, dlg) => {
+                    dlg.Close();
+                }
+            },
+            {
+                type: "label",
+                label: "Live Heat Map",
+            }
+        ]
     },
     {
         type: "image",
@@ -73,11 +93,9 @@ const dlgDef = [
 ];
 const dlg = new Dialog("Live Heat Map", dlgDef);
 dlg.OnTimer(100, (res, dlg) => {
-    updateHeatMap(dlg);
-    dlg.Invalidate();
+    if (dlg) {
+        updateHeatMap(dlg);
+        dlg.Invalidate();
+    }
 });
-let extraHt = 0;
-if (heatMap() === "All") {
-    extraHt = 32;
-}
-dlg.ShowWindow({autoSize: true});
+dlg.ShowWindow({top: true, autoSize: true, padding: 4, titleBar: false});

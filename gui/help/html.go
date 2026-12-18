@@ -17,7 +17,7 @@ import (
 const htmlStyling = `
     <style>
 		body {
-			font-size: 110%;
+			font-size: 100%;
 			font-family: Tahoma,sans-serif;
 		}
 		code {

@@ -455,6 +455,9 @@ const dialog = [
             {
                 type: "group",
                 horizontal: true,
+                when: (res, dlg) => {
+                    return res[ctrlLiveHeatmap];
+                },
                 items: [
                     {
                         type: "button",
@@ -676,4 +679,4 @@ const dialog = [
     },
 ];
 const dlg = new Dialog("Population Control", dialog);
-dlg.ShowWindow({width: 480, height: 660});
+dlg.ShowWindow({autoSize: true});

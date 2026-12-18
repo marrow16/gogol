@@ -1587,7 +1587,7 @@ var jsFunctions = map[string]func(*javascript, []goja.Value, bool) (any, error){
 	"console.log": func(js *javascript, args []goja.Value, _ bool) (any, error) {
 		switch {
 		case len(args) == 1:
-			msg := consoleFormat(args[0].Export())
+			msg := consoleFormat(args[0].Export()) + "\n"
 			_, _ = js.core.shortcutLogger.Write([]byte(msg))
 		case len(args) > 1:
 			var sb strings.Builder
