@@ -67,6 +67,7 @@ func NewSettings() *Settings {
 		},
 		CollectedRules:  make(map[int]bool),
 		AnimationFormat: "gif",
+		Theme:           "default",
 	}
 	if path, err := settingsPath(false); err == nil {
 		if f, err := os.Open(path); err == nil {
@@ -144,6 +145,7 @@ type Settings struct {
 	AnimationFormat     string
 	Fps                 int
 	ExtraButtons        map[string]string
+	Theme               string
 }
 
 func (s *Settings) Save(grid *logic.Grid, zoom float32) {
@@ -214,6 +216,7 @@ func (s *Settings) Save(grid *logic.Grid, zoom float32) {
 				AnimationFormat:     s.AnimationFormat,
 				Fps:                 s.Fps,
 				ExtraButtons:        s.ExtraButtons,
+				Theme:               s.Theme,
 			}
 			if pattern, err := s.PatternFromGrid(grid); err == nil {
 				var buf bytes.Buffer
@@ -393,6 +396,7 @@ func (s *Settings) fromPrefs(p prefs) {
 	s.HeatMappingType = p.HeatMappingType
 	s.Statistics = p.Statistics
 	s.KeepCellsOnResize = p.KeepCellsOnResize
+	s.Theme = p.Theme
 	if p.HeatMappingHalfLife > 0.5 && p.HeatMappingHalfLife < 1.0 {
 		s.HeatMappingHalfLife = p.HeatMappingHalfLife
 	}
@@ -504,6 +508,7 @@ type prefs struct {
 	AnimationFormat     string              `json:"animation_format"`
 	Fps                 int                 `json:"fps"`
 	ExtraButtons        map[string]string   `json:"extra_buttons,omitempty"`
+	Theme               string              `json:"theme"`
 }
 
 var colorRegex = regexp.MustCompile("^#[0-9a-fA-F]{6}$")

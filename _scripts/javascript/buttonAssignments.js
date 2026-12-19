@@ -30,9 +30,10 @@ const nameShortcutSelect = "add-shortcut-select";
 const nameCurrent = "current";
 const nameConfigs = "configs";
 function validAssignment(res) {
-    const btn = res[nameButtonSelect];
+    const btnIdx = res[nameButtonSelect];
     const sc = res[nameShortcutSelect];
-    if (btn && sc) {
+    if (btnIdx && sc) {
+        const btn = availableButtons[btnIdx];
         return availableButtons.includes(btn) && availableShortcuts.includes(sc);
     }
     return false;
@@ -40,7 +41,7 @@ function validAssignment(res) {
 
 function buildItems() {
     availableButtons = ["+", "-",
-        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
         "Γ", "Δ", "Θ", "Λ", "Ξ", "Π", "Σ", "Φ", "Ψ", "Ω"];
     availableShortcuts = shortcuts();
@@ -96,21 +97,6 @@ function buildItems() {
                         return false;
                     }
                 },
-
-                /*
-                                {
-                                    type: "button",
-                                    flat: true,
-                                    label: "  Keep   ",
-                                    when: function (res, dlg) {
-                                        if (dlg.Get("keep-current")) {
-                                            return btn === keepButton && sc === keepShortcut;
-                                        }
-                                        return false;
-                                    }
-                                },
-
-                 */
                 {
                     type: "label",
                     label: " Button "
@@ -223,7 +209,7 @@ const dialog = [
                     },
                     onClick: function (res, dlg) {
                         if (validAssignment(res)) {
-                            const btn = res[nameButtonSelect];
+                            const btn = availableButtons[res[nameButtonSelect]];
                             const sc = res[nameShortcutSelect];
                             buttonAssign(btn, sc);
                             buildItems();
@@ -254,9 +240,10 @@ const dialog = [
                             label: "button "
                         },
                         {
-                            type: "dropdown",
+                            type: "select",
                             name: nameButtonSelect,
-                            maxWidth: 1,
+                            maxWidth: -1,
+                            wrap: true,
                             initial: availableButtons[0],
                             options: availableButtons
                         }

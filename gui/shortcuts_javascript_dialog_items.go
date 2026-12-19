@@ -1874,6 +1874,8 @@ func (i *dialogItemSelect) set(name string, value any) bool {
 			i.control.SetSelected(int(vt))
 		case int:
 			i.control.SetSelected(vt)
+		case string:
+			i.control.SetSelectedValue(vt)
 		}
 		return true
 	}

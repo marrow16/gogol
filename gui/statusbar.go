@@ -72,6 +72,7 @@ func newStatusBar(c *Core) *statusBar {
 		layout.Rigid(newStatusBarButton(func() { sb.extended("N") }, icons.ButtonN).layout),
 		layout.Rigid(newStatusBarButton(func() { sb.extended("O") }, icons.ButtonO).layout),
 		layout.Rigid(newStatusBarButton(func() { sb.extended("P") }, icons.ButtonP).layout),
+		layout.Rigid(newStatusBarButton(func() { sb.extended("Q") }, icons.ButtonQ).layout),
 		layout.Rigid(newStatusBarButton(func() { sb.extended("R") }, icons.ButtonR).layout),
 		layout.Rigid(newStatusBarButton(func() { sb.extended("S") }, icons.ButtonS).layout),
 		layout.Rigid(newStatusBarButton(func() { sb.extended("T") }, icons.ButtonT).layout),
@@ -110,7 +111,7 @@ func newStatusBar(c *Core) *statusBar {
 }
 
 func isValidButton(btn string) bool {
-	return utf8.RuneCountInString(btn) == 1 && strings.Contains("ABCDEFGHIJKLMNOPRSTUVWXYZ+-0123456789ΓΔΘΛΞΠΣΦΨΩ", btn)
+	return utf8.RuneCountInString(btn) == 1 && strings.Contains("ABCDEFGHIJKLMNOPQRSTUVWXYZ+-0123456789ΓΔΘΛΞΠΣΦΨΩ", btn)
 }
 
 type popup int
@@ -496,13 +497,11 @@ func (sb *statusBar) middleArea(gtx layout.Context) layout.FlexChild {
 }
 
 var extraButtonIndices = map[int]string{
-	0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F",
-	6: "G", 7: "H", 8: "I", 9: "J", 10: "K", 11: "L",
-	12: "M", 13: "N", 14: "O", 15: "P", 16: "R", 17: "S",
-	18: "T", 19: "U", 20: "V", 21: "W", 22: "X", 23: "Y", 24: "Z",
-	25: "-", 26: "+",
-	27: "0", 28: "1", 29: "2", 30: "3", 31: "4", 32: "5", 33: "6", 34: "7", 35: "8", 36: "9",
-	37: "Γ", 38: "Δ", 39: "Θ", 40: "Λ", 41: "Ξ", 42: "Π", 43: "Σ", 44: "Φ", 45: "Ψ", 46: "Ω",
+	0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F", 6: "G", 7: "H", 8: "I", 9: "J", 10: "K", 11: "L", 12: "M",
+	13: "N", 14: "O", 15: "P", 16: "Q", 17: "R", 18: "S", 19: "T", 20: "U", 21: "V", 22: "W", 23: "X", 24: "Y", 25: "Z",
+	26: "-", 27: "+",
+	28: "0", 29: "1", 30: "2", 31: "3", 32: "4", 33: "5", 34: "6", 35: "7", 36: "8", 37: "9",
+	38: "Γ", 39: "Δ", 40: "Θ", 41: "Λ", 42: "Ξ", 43: "Π", 44: "Σ", 45: "Φ", 46: "Ψ", 47: "Ω",
 }
 
 func (sb *statusBar) rightArea() layout.FlexChild {
