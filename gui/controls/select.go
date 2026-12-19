@@ -90,6 +90,15 @@ func (i *Select[T]) SelectedValue() T {
 
 func (i *Select[T]) SetSelected(selected int) {
 	i.selected = min(max(selected, 0), len(i.items)-1)
+	i.ensureVisible()
+}
+
+func (i *Select[T]) SetSelectedValue(selected string) {
+	idx := slices.IndexFunc(i.items, func(item T) bool {
+		return i.labeller(item) == selected
+	})
+	i.selected = min(max(idx, 0), len(i.items)-1)
+	i.ensureVisible()
 }
 
 func (i *Select[T]) SetFocused(gtx layout.Context) {
@@ -125,6 +134,7 @@ func (i *Select[T]) Len() int {
 func (i *Select[T]) ResetItems(items []T) {
 	i.items = items
 	i.selected = min(i.selected, len(i.items)-1)
+	i.ensureVisible()
 }
 
 func (i *Select[T]) Layout(gtx layout.Context) layout.Dimensions {
@@ -259,6 +269,7 @@ func (i *Select[T]) updateSelected(gtx layout.Context, newValue int) {
 		i.selected = min(max(newValue, 0), len(i.items)-1)
 	}
 	if i.selected != was {
+		i.ensureVisible()
 		if i.onChangeFn != nil {
 			i.onChangeFn(i.selected)
 		}
@@ -319,6 +330,15 @@ func (i *Select[T]) update(gtx layout.Context) {
 				i.updateSelected(gtx, i.selected+i.dropdownRows)
 			}
 		}
+	}
+}
+
+func (i *Select[T]) ensureVisible() {
+	if i.selected >= (i.list.Position.First + i.list.Position.Count - 1) {
+		i.list.ScrollTo(i.selected)
+	}
+	if i.selected < i.list.Position.First {
+		i.list.ScrollTo(i.selected)
 	}
 }
 

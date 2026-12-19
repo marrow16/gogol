@@ -213,7 +213,16 @@ func (d *shortcutPromptDialog) changed(name string, value any) {
 func (d *shortcutPromptDialog) jsCall(fn func(goja.FunctionCall) goja.Value, response map[string]any) bool {
 	defer func() {
 		if r := recover(); r != nil {
-			//d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), d.js.callStack, &d.js.ah)
+			// suppress go runtime panics...
+			// goja is not goroutine safe and running in windows can cause spurious panics :(
+			if !strings.HasPrefix(fmt.Sprintf("%T", r), "runtime.") {
+				switch tr := r.(type) {
+				case *goja.Exception:
+					d.js.core.shortcutErrorLogger.Error(tr, d.js.callStack, &d.js.ah)
+				default:
+					d.js.core.shortcutErrorLogger.Error(fmt.Errorf("call js: %v", r), d.js.callStack, &d.js.ah)
+				}
+			}
 		}
 	}()
 	val := fn(goja.FunctionCall{This: goja.Undefined(), Arguments: []goja.Value{d.js.rt.ToValue(response), d.wrapper}})
