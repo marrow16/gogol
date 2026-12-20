@@ -122,8 +122,14 @@ var fileIMG []byte
 //go:embed fileJSON.png
 var fileJSON []byte
 
+//go:embed fileJSON.dk.png
+var fileJSONDark []byte
+
 //go:embed fileTXT.png
 var fileTXT []byte
+
+//go:embed fileTXT.dk.png
+var fileTXTDark []byte
 
 //go:embed button-0.png
 var button0 []byte
@@ -534,8 +540,8 @@ var (
 	Folder   = mustImage(folder)
 	FileRLE  = mustImage(fileRLE)
 	FileIMG  = mustImage(fileIMG)
-	FileJSON = mustImage(fileJSON)
-	FileTXT  = mustImage(fileTXT)
+	FileJSON = mustSwappableImage(fileJSON, fileJSONDark)
+	FileTXT  = mustSwappableImage(fileTXT, fileTXTDark)
 )
 
 var dark = false

@@ -22,7 +22,6 @@ type Chooser[T any] struct {
 	dropdownRows   int
 	maxWidth       int
 	editor         widget.Editor
-	editorStyle    material.EditorStyle
 	button         Clickable
 	list           widget.List
 	listStyle      material.ListStyle
@@ -70,7 +69,6 @@ func NewChooser[T any](theme *material.Theme, maxWidth int, items []T, onChange 
 			return defaultLabeller(item)
 		}
 	}
-	result.editorStyle = material.Editor(theme, &result.editor, "")
 	return result
 }
 
@@ -142,7 +140,8 @@ func (i *Chooser[T]) Layout(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					maxWidth := measureText(gtx, i.theme, "\u2003").Size.X * i.maxWidth
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxWidth, maxWidth
-					return i.editorStyle.Layout(gtx)
+					es := material.Editor(i.theme, &i.editor, "")
+					return es.Layout(gtx)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					ch := "▼"

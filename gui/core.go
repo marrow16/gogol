@@ -32,27 +32,6 @@ var (
 func NewCore(s *settings.Settings) (*Core, error) {
 	var monoFont *font.Font
 	theme, monoFont = newTheme(s)
-	/*
-		fonts := gofont.Collection()
-		theme = material.NewTheme()
-		theme.Shaper = text.NewShaper(text.WithCollection(fonts))
-		// sync controls styling...
-		var monoFont *font.Font
-		for _, f := range fonts {
-			if f.Font.Typeface == "Go Mono" && f.Font.Weight == font.Normal && f.Font.Style == font.Regular {
-				monoFont = &f.Font
-				controls.Style.MonoFont = monoFont
-				break
-			}
-		}
-		controls.Style.BorderColor = borderColor
-		controls.Style.BorderFocusedColor = borderFocusedColor
-		controls.Style.BackgroundColor = backgroundColor
-		controls.Style.ForegroundColor = foregroundColor
-		controls.Style.SelectedColor = selectedColor
-		controls.Style.SelectedFocusedColor = selectedFocusedColor
-
-	*/
 	core = &Core{
 		settings: s,
 		monoFont: monoFont,

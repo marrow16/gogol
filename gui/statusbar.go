@@ -14,7 +14,6 @@ import (
 	"github.com/marrow16/gogol/logic"
 	"github.com/marrow16/gogol/patterns"
 	"image"
-	"image/color"
 	"strconv"
 	"strings"
 	"time"
@@ -30,10 +29,10 @@ func newStatusBar(c *Core) *statusBar {
 		btnModeCancel:   controls.NewIconButton(icons.Close, -3),
 		btnMenuCancel:   controls.NewIconButton(icons.Close, -3),
 		btnDialogCancel: controls.NewIconButton(icons.Close, -3),
-		btnCapture:      controls.NewFlatButton(theme, "Capture").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
+		btnCapture:      controls.NewFlatButton(theme, "Capture").Margin(layout.Inset{Top: 2, Bottom: 1}),
 		btnFill:         controls.NewFlatButton(theme, "Fill").Margin(layout.Inset{Top: 2, Bottom: 1}),
 		btnClear:        controls.NewFlatButton(theme, "Clear").Margin(layout.Inset{Top: 2, Bottom: 1}),
-		btnPlace:        controls.NewFlatButton(theme, "Place").Margin(layout.Inset{Top: 2, Bottom: 1}).Colors(white, &button),
+		btnPlace:        controls.NewFlatButton(theme, "Place").Margin(layout.Inset{Top: 2, Bottom: 1}),
 	}
 	sb.buttonsStepping = []layout.FlexChild{
 		layout.Rigid(newStatusBarButton(sb.play, icons.Play).alt(
@@ -559,13 +558,11 @@ func (sb *statusBar) insetLabel(gtx layout.Context, s string, align text.Alignme
 	})
 }
 
-var borderLightColor = color.NRGBA{R: 250, G: 250, B: 250, A: 255}
-
 func (sb *statusBar) drawInsetBorder(gtx layout.Context, r image.Rectangle) {
 	// top
-	paint.FillShape(gtx.Ops, borderColor, clip.Rect{Min: image.Point{X: r.Min.X, Y: r.Min.Y + 4}, Max: image.Point{X: r.Max.X, Y: r.Min.Y + 5}}.Op())
+	paint.FillShape(gtx.Ops, borderDarkColor, clip.Rect{Min: image.Point{X: r.Min.X, Y: r.Min.Y + 4}, Max: image.Point{X: r.Max.X, Y: r.Min.Y + 5}}.Op())
 	// left
-	paint.FillShape(gtx.Ops, borderColor, clip.Rect{Min: image.Point{X: r.Min.X, Y: r.Min.Y + 4}, Max: image.Point{X: r.Min.X + 1, Y: r.Max.Y - 5}}.Op())
+	paint.FillShape(gtx.Ops, borderDarkColor, clip.Rect{Min: image.Point{X: r.Min.X, Y: r.Min.Y + 4}, Max: image.Point{X: r.Min.X + 1, Y: r.Max.Y - 5}}.Op())
 	// bottom
 	paint.FillShape(gtx.Ops, borderLightColor, clip.Rect{Min: image.Point{X: r.Min.X, Y: r.Max.Y - 4}, Max: image.Point{X: r.Max.X, Y: r.Max.Y - 5}}.Op())
 	// right

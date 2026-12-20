@@ -205,11 +205,6 @@ func (f *fileFinder) layoutEntry(gtx layout.Context, _ int, entry *dirEntry) lay
 					paint.NewImageOp(img).Add(gtx.Ops)
 					paint.PaintOp{}.Add(gtx.Ops)
 					stack.Pop()
-					if !allowed {
-						defer clip.Rect{Max: image.Point{X: ht, Y: ht}}.Push(gtx.Ops).Pop()
-						paint.ColorOp{Color: color.NRGBA{R: 255, G: 255, B: 255, A: 160}}.Add(gtx.Ops)
-						paint.PaintOp{}.Add(gtx.Ops)
-					}
 				}
 				return layout.Dimensions{Size: image.Point{X: ht, Y: ht}}
 			})

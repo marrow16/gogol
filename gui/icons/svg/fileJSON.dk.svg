@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<svg stroke="#ffffff" width="800px" height="800px" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 250 26 l 0 73 l 73 0 M 255 26 l 70 70 l 0 250 a 28,28 0 0,1 -28,28 l-194 0 a 28,28 0 0,1 -28,-28 l0 -292 a 28,28 0 0,1 28,-28 l140 0" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="50%" y="55%"
+          font-family="Arial, sans-serif"
+          font-size="150"
+          font-weight="bold"
+          text-anchor="middle"
+          stroke="none"
+          fill="#ffffff"
+          dominant-baseline="middle">{ }</text>
+</svg>

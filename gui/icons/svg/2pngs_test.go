@@ -42,7 +42,7 @@ func svgToPng(inkscape string, svgf string, outf string) error {
 	args := []string{
 		svgf,
 		"--export-filename=" + outf,
-		"--export-width=128",
+		"--export-width=256",
 		"--export-background-opacity=0",
 	}
 	if strings.Contains(svgf, ".dk.") {

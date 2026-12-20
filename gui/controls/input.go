@@ -17,7 +17,6 @@ import (
 type Input struct {
 	theme            *material.Theme
 	editor           widget.Editor
-	style            material.EditorStyle
 	onChangeFn       func(text string)
 	onSubmitFn       func(text string)
 	upDownFn         func(k key.Name, text string) (string, bool)
@@ -39,7 +38,6 @@ func NewInput(theme *material.Theme, filter any, maxLen int, fn func(text string
 			Submit:     true,
 		},
 	}
-	result.style = material.Editor(theme, &result.editor, "")
 	return result
 }
 
@@ -100,13 +98,14 @@ func (i *Input) Layout(gtx layout.Context) layout.Dimensions {
 		maxWd = measureText(gtx, i.theme, "\u2003").Size.X * i.editor.MaxLen
 	}
 	bc, bt := Style.bordering(!i.editor.ReadOnly && i.IsFocused(gtx))
+	es := material.Editor(i.theme, &i.editor, "")
 	if i.decorator != nil {
 		if maxWd == 0 {
 			maxWd = measureText(gtx, i.theme, "\u2003").Size.X * 6
 		}
 		// need to add decorator width
 		mi := op.Record(gtx.Ops)
-		iDims := i.style.Layout(gtx)
+		iDims := es.Layout(gtx)
 		_ = mi.Stop()
 		macro := op.Record(gtx.Ops)
 		dgtx := gtx
@@ -119,7 +118,7 @@ func (i *Input) Layout(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Gap: 4, Axis: layout.Horizontal, Spacing: layout.SpaceBetween}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxWd, maxWd
-					return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, i.style.Layout)
+					return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, es.Layout)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					dCall.Add(gtx.Ops)
@@ -139,7 +138,7 @@ func (i *Input) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	return widget.Border{Color: bc, CornerRadius: 3, Width: bt}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, i.style.Layout)
+		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, es.Layout)
 	})
 }
 
@@ -230,9 +229,6 @@ func (i *Input) WithEllipsisButton(onClick func()) *Input {
 		return i
 	}
 	clickable := Clickable{}
-	lbl := material.Label(i.theme, i.theme.TextSize, "…")
-	lbl.MaxLines = 1
-	lbl.Alignment = text.Middle
 	i.decoratorOnClick = onClick
 	i.decorator = func(gtx layout.Context) layout.Dimensions {
 		if clickable.Clicked(gtx) {
@@ -242,6 +238,9 @@ func (i *Input) WithEllipsisButton(onClick func()) *Input {
 			macro := op.Record(gtx.Ops)
 			dims := layout.Inset{Left: 2, Right: 2, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
+				lbl := material.Label(i.theme, i.theme.TextSize, "…")
+				lbl.MaxLines = 1
+				lbl.Alignment = text.Middle
 				return layout.S.Layout(gtx, lbl.Layout)
 			})
 			call := macro.Stop()

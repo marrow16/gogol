@@ -8,25 +8,24 @@ import (
 )
 
 func NewCheckBox(theme *material.Theme, label string, initial bool) *Checkbox {
-	v := &widget.Bool{Value: initial}
-	s := material.CheckBox(theme, v, label)
-	s.TextSize = theme.TextSize
-	s.Size = 18
 	return &Checkbox{
+		theme: theme,
 		Label: label,
-		value: v,
-		style: s,
+		value: &widget.Bool{Value: initial},
 	}
 }
 
 type Checkbox struct {
+	theme *material.Theme
 	Label string
 	value *widget.Bool
-	style material.CheckBoxStyle
 }
 
 func (c *Checkbox) Layout(gtx layout.Context) layout.Dimensions {
-	return c.style.Layout(gtx)
+	s := material.CheckBox(c.theme, c.value, c.Label)
+	s.TextSize = c.theme.TextSize
+	s.Size = gtx.Metric.SpToDp(c.theme.TextSize) + 2
+	return s.Layout(gtx)
 }
 
 func (c *Checkbox) Update(gtx layout.Context) bool {
