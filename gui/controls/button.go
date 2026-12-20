@@ -10,33 +10,33 @@ import (
 
 func NewButton(theme *material.Theme, label string) *Button {
 	b := &Button{
+		label: label,
 		theme: theme,
 	}
-	s := material.Button(theme, &b.clickable, label)
-	s.Inset = layout.Inset{Bottom: 2, Left: 4, Right: 4}
-	s.TextSize = theme.TextSize
-	b.style = s
 	return b
 }
 
 type Button struct {
-	theme              *material.Theme
-	clickable          widget.Clickable
-	style              material.ButtonStyle
-	backgroundOverride bool
+	label      string
+	theme      *material.Theme
+	clickable  widget.Clickable
+	background *color.NRGBA
 }
 
 func (b *Button) Layout(gtx layout.Context) layout.Dimensions {
-	if !b.backgroundOverride {
-		if b.IsFocused(gtx) || b.clickable.Hovered() {
-			b.style.Color = b.theme.ContrastFg
-			b.style.Background = b.theme.ContrastBg
-		} else {
-			b.style.Color = Style.BackgroundColor
-			b.style.Background = Style.ButtonColor
-		}
+	s := material.Button(b.theme, &b.clickable, b.label)
+	s.Inset = layout.Inset{Bottom: 2, Left: 4, Right: 4}
+	s.TextSize = b.theme.TextSize
+	if b.background != nil {
+		s.Background = *b.background
+	} else if b.IsFocused(gtx) || b.clickable.Hovered() {
+		s.Color = b.theme.ContrastFg
+		s.Background = b.theme.ContrastBg
+	} else {
+		s.Color = Style.BackgroundColor
+		s.Background = Style.ButtonColor
 	}
-	return b.style.Layout(gtx)
+	return s.Layout(gtx)
 }
 
 func (b *Button) Clicked(gtx layout.Context) bool {
@@ -52,16 +52,15 @@ func (b *Button) SetFocused(gtx layout.Context) {
 }
 
 func (b *Button) BackgroundColor(c color.NRGBA) *Button {
-	b.backgroundOverride = true
-	b.style.Background = c
+	b.background = &c
 	return b
 }
 
 func (b *Button) GetLabel() string {
-	return b.style.Text
+	return b.label
 }
 
 func (b *Button) Label(label string) *Button {
-	b.style.Text = label
+	b.label = label
 	return b
 }

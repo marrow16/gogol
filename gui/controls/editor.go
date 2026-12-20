@@ -11,13 +11,13 @@ import (
 
 type Editor struct {
 	theme      *material.Theme
+	monospaced bool
 	editor     widget.Editor
-	style      material.EditorStyle
 	onChangeFn func(text string, gtx layout.Context)
 }
 
 func NewEditor(theme *material.Theme, fn func(text string, gtx layout.Context)) *Editor {
-	result := &Editor{
+	return &Editor{
 		theme:      theme,
 		onChangeFn: fn,
 		editor: widget.Editor{
@@ -26,14 +26,10 @@ func NewEditor(theme *material.Theme, fn func(text string, gtx layout.Context)) 
 			Submit:     false,
 		},
 	}
-	result.style = material.Editor(theme, &result.editor, "")
-	return result
 }
 
 func (i *Editor) Mono() *Editor {
-	if Style.MonoFont != nil {
-		i.style.Font = *Style.MonoFont
-	}
+	i.monospaced = true
 	return i
 }
 
@@ -59,7 +55,13 @@ func (i *Editor) Layout(gtx layout.Context) layout.Dimensions {
 	i.Update(gtx)
 	bc, bt := Style.bordering(i.IsFocused(gtx))
 	return widget.Border{Color: bc, CornerRadius: 3, Width: bt}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, i.style.Layout)
+		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			es := material.Editor(i.theme, &i.editor, "")
+			if i.monospaced && Style.MonoFont != nil {
+				es.Font = *Style.MonoFont
+			}
+			return es.Layout(gtx)
+		})
 	})
 }
 

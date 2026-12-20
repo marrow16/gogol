@@ -15,33 +15,40 @@ import (
 
 func NewFlatButton(theme *material.Theme, label string) *FlatButton {
 	b := &FlatButton{
+		label:     label,
+		theme:     theme,
 		inset:     layout.Inset{Left: 4, Right: 4},
 		focusable: true,
 	}
-	s := material.Label(theme, theme.TextSize, label)
-	s.Color = Style.ForegroundColor
-	b.style = s
 	return b
 }
 
 type FlatButton struct {
+	label        string
+	theme        *material.Theme
 	clickable    widget.Clickable
 	nonFocusable Clickable
 	inset        layout.Inset
 	margin       layout.Inset
-	style        material.LabelStyle
+	foreground   *color.NRGBA
 	background   *color.NRGBA
 	focusable    bool
 }
 
 func (b *FlatButton) Layout(gtx layout.Context) layout.Dimensions {
+	s := material.Label(b.theme, b.theme.TextSize, b.label)
+	if b.foreground != nil {
+		s.Color = *b.foreground
+	} else {
+		s.Color = Style.ForegroundColor
+	}
 	switch {
 	case b.background != nil && b.focusable:
 		return b.margin.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return b.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return widget.Border{Color: *b.background, CornerRadius: 3, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					macro := op.Record(gtx.Ops)
-					dims := b.inset.Layout(gtx, b.style.Layout)
+					dims := b.inset.Layout(gtx, s.Layout)
 					content := macro.Stop()
 					fill := op.Record(gtx.Ops)
 					r := gtx.Dp(3)
@@ -62,7 +69,7 @@ func (b *FlatButton) Layout(gtx layout.Context) layout.Dimensions {
 			return b.nonFocusable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return widget.Border{Color: *b.background, CornerRadius: 3, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					macro := op.Record(gtx.Ops)
-					dims := b.inset.Layout(gtx, b.style.Layout)
+					dims := b.inset.Layout(gtx, s.Layout)
 					content := macro.Stop()
 					fill := op.Record(gtx.Ops)
 					r := gtx.Dp(3)
@@ -82,7 +89,7 @@ func (b *FlatButton) Layout(gtx layout.Context) layout.Dimensions {
 		return b.margin.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return b.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return widget.Border{Color: Style.BorderColor, CornerRadius: 3, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					dims := b.inset.Layout(gtx, b.style.Layout)
+					dims := b.inset.Layout(gtx, s.Layout)
 					if gtx.Focused(&b.clickable) || b.clickable.Hovered() {
 						r := gtx.Dp(3)
 						paint.FillShape(gtx.Ops, Style.ShadeColor, clip.UniformRRect(image.Rectangle{Max: dims.Size}, r).Op(gtx.Ops))
@@ -95,7 +102,7 @@ func (b *FlatButton) Layout(gtx layout.Context) layout.Dimensions {
 		return b.margin.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return b.nonFocusable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return widget.Border{Color: Style.BorderColor, CornerRadius: 3, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					dims := b.inset.Layout(gtx, b.style.Layout)
+					dims := b.inset.Layout(gtx, s.Layout)
 					if b.nonFocusable.Hovered() {
 						r := gtx.Dp(3)
 						paint.FillShape(gtx.Ops, Style.ShadeColor, clip.UniformRRect(image.Rectangle{Max: dims.Size}, r).Op(gtx.Ops))
@@ -153,11 +160,11 @@ func (b *FlatButton) HandleKeys(gtx layout.Context, fn func(k key.Name), keyName
 }
 
 func (b *FlatButton) GetLabel() string {
-	return b.style.Text
+	return b.label
 }
 
 func (b *FlatButton) Label(label string) *FlatButton {
-	b.style.Text = label
+	b.label = label
 	return b
 }
 
@@ -176,8 +183,8 @@ func (b *FlatButton) Margin(i layout.Inset) *FlatButton {
 	return b
 }
 
-func (b *FlatButton) Colors(fg color.NRGBA, bg *color.NRGBA) *FlatButton {
-	b.style.Color = fg
+func (b *FlatButton) Colors(fg *color.NRGBA, bg *color.NRGBA) *FlatButton {
+	b.foreground = fg
 	b.background = bg
 	return b
 }

@@ -3184,7 +3184,7 @@ func (i *dialogItemTabbed) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 	for _, n := range visibleTabs {
 		btn := i.buttons[n]
 		btn.Inset(layout.Inset{Left: 6, Right: 6, Top: 3, Bottom: 8})
-		btn.Colors(foregroundColor, nil)
+		btn.Colors(&foregroundColor, nil)
 		btn.Focusable(false)
 		if n == i.selected {
 			selectedVisible = true
@@ -3193,7 +3193,7 @@ func (i *dialogItemTabbed) layout(gtx layout.Context, dlg *shortcutPromptDialog,
 	if !selectedVisible {
 		i.selected = visibleTabs[0]
 	}
-	i.buttons[i.selected].Colors(foregroundColor, &selectedFocusedColor)
+	i.buttons[i.selected].Colors(&foregroundColor, &selectedFocusedColor)
 	i.buttons[i.selected].Focusable(true)
 	tab := i.tabs[i.selected]
 	tab.gap = i.gap

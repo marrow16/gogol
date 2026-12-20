@@ -25,9 +25,8 @@ func (d *shortcutPromptDialog) ShowWindow(args ...any) {
 			width:  400,
 			height: 400,
 		},
-		padding:    dlgItemPadding{top: 8, left: 8, bottom: 8, right: 8},
-		background: backgroundColor,
-		titleBar:   true,
+		padding:  dlgItemPadding{top: 8, left: 8, bottom: 8, right: 8},
+		titleBar: true,
 	}
 	if len(args) > 0 {
 		if m, ok := args[0].(map[string]any); ok {
@@ -47,7 +46,7 @@ func (d *shortcutPromptDialog) ShowWindow(args ...any) {
 			cfg.padding = opts.padding(cfg.padding.top)
 			cfg.titleBar = opts.bool("titleBar", cfg.titleBar)
 			if c := opts.color("background"); c != nil {
-				cfg.background = *c
+				cfg.background = c
 			}
 			if ms, ok := opts.object("maxSize"); ok {
 				wd, wdOk := ms.isDp("width")
@@ -110,7 +109,7 @@ type javascriptWindowConfig struct {
 	hideScrollbars    bool
 	overlayScrollbars bool
 	padding           dlgItemPadding
-	background        color.NRGBA
+	background        *color.NRGBA
 	titleBar          bool
 	minSize           *dpDim
 	maxSize           *dpDim
@@ -240,7 +239,11 @@ func (w *javascriptWindow) run() {
 			var ops op.Ops
 			gtx := app.NewContext(&ops, e)
 			w.windowRect = clip.Rect{Max: gtx.Constraints.Max}
-			paint.FillShape(gtx.Ops, w.cfg.background, w.windowRect.Op())
+			if w.cfg.background != nil {
+				paint.FillShape(gtx.Ops, *w.cfg.background, w.windowRect.Op())
+			} else {
+				paint.FillShape(gtx.Ops, backgroundColor, w.windowRect.Op())
+			}
 			w.layout(gtx)
 			e.Frame(gtx.Ops)
 		}

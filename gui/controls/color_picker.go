@@ -27,7 +27,6 @@ type ColorPicker struct {
 	onChangeFn       func(value color.NRGBA)
 	editor           widget.Editor
 	focus            bool
-	editorStyle      material.EditorStyle
 	current          color.NRGBA
 	undo             color.NRGBA
 	cachedSquare     *image.RGBA
@@ -42,18 +41,12 @@ type ColorPicker struct {
 	opening          bool
 	dropdownUp       bool
 	dropdownFocus    func(layout.Context)
-	redLabel         material.LabelStyle
 	redInput         *NumberInput[int]
-	greenLabel       material.LabelStyle
 	greenInput       *NumberInput[int]
-	blueLabel        material.LabelStyle
 	blueInput        *NumberInput[int]
 	hueSlider        *Slider
-	hueLabel         material.LabelStyle
 	saturationSlider *Slider
-	saturationLabel  material.LabelStyle
 	brightnessSlider *Slider
-	brightnessLabel  material.LabelStyle
 	favourites       *FavouriteColors
 }
 
@@ -75,19 +68,10 @@ func NewColorPicker(theme *material.Theme, clr color.NRGBA, fn func(color.NRGBA)
 			SingleLine: true,
 			Submit:     true,
 		},
-		current:         clr,
-		undo:            clr,
-		onChangeFn:      fn,
-		redLabel:        material.Label(theme, theme.TextSize, "R:"),
-		greenLabel:      material.Label(theme, theme.TextSize, "G:"),
-		blueLabel:       material.Label(theme, theme.TextSize, "B:"),
-		hueLabel:        material.Label(theme, theme.TextSize, "Hue:"),
-		saturationLabel: material.Label(theme, theme.TextSize, "S%:"),
-		brightnessLabel: material.Label(theme, theme.TextSize, "V%:"),
+		current:    clr,
+		undo:       clr,
+		onChangeFn: fn,
 	}
-	result.editorStyle = material.Editor(theme, &result.editor, "")
-	result.editorStyle.Font = *Style.MonoFont
-	result.editorStyle.TextSize = (result.editorStyle.TextSize * 14) / 15
 	result.editor.SetText(hexColor(clr))
 	result.redInput = NewNumberInput(theme, 3, 0, 255, 16, func(v int) {
 		if v != int(result.current.R) {
@@ -119,9 +103,6 @@ func NewColorPicker(theme *material.Theme, clr color.NRGBA, fn func(color.NRGBA)
 	result.dropdownFocus = result.redInput.SetFocused
 	h, s, v := ToHsv(clr)
 	result.hue, result.saturation, result.brightness = h, s, v
-	result.hueLabel.Alignment = text.End
-	result.saturationLabel.Alignment = text.End
-	result.brightnessLabel.Alignment = text.End
 	result.hueSlider = NewSlider(theme, layout.Horizontal, h/360).
 		OnSubmit(func(f float32) {
 			result.dropdownFocus = result.saturationSlider.SetFocused
@@ -202,7 +183,10 @@ func (i *ColorPicker) Layout(gtx layout.Context) layout.Dimensions {
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = txtDims.Size.X, txtDims.Size.X
-					return i.editorStyle.Layout(gtx)
+					es := material.Editor(i.theme, &i.editor, "")
+					es.Font = *Style.MonoFont
+					es.TextSize = (i.theme.TextSize * 14) / 15
+					return es.Layout(gtx)
 				}),
 			)
 		})
@@ -267,7 +251,7 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return layout.Inset{Top: 2}.Layout(gtx, i.redLabel.Layout)
+											return layout.Inset{Top: 2}.Layout(gtx, material.Label(i.theme, i.theme.TextSize, "R:").Layout)
 										}),
 										layout.Rigid(i.redInput.Layout),
 									)
@@ -275,7 +259,7 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return layout.Inset{Top: 2}.Layout(gtx, i.greenLabel.Layout)
+											return layout.Inset{Top: 2}.Layout(gtx, material.Label(i.theme, i.theme.TextSize, "G:").Layout)
 										}),
 										layout.Rigid(i.greenInput.Layout),
 									)
@@ -283,7 +267,7 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return layout.Inset{Top: 2}.Layout(gtx, i.blueLabel.Layout)
+											return layout.Inset{Top: 2}.Layout(gtx, material.Label(i.theme, i.theme.TextSize, "B:").Layout)
 										}),
 										layout.Rigid(i.blueInput.Layout),
 									)
@@ -294,7 +278,9 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 							return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxLabel, maxLabel
-									return i.hueLabel.Layout(gtx)
+									lbl := material.Label(i.theme, i.theme.TextSize, "Hue:")
+									lbl.Alignment = text.End
+									return lbl.Layout(gtx)
 								}),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									wd := innerWidth - 8 - maxLabel
@@ -308,7 +294,9 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 							return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxLabel, maxLabel
-									return i.saturationLabel.Layout(gtx)
+									lbl := material.Label(i.theme, i.theme.TextSize, "S%:")
+									lbl.Alignment = text.End
+									return lbl.Layout(gtx)
 								}),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									wd := innerWidth - 8 - maxLabel
@@ -322,7 +310,9 @@ func (i *ColorPicker) layoutDropdownControls(gtx layout.Context) layout.Dimensio
 							return layout.Flex{Gap: 8, Axis: layout.Horizontal}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxLabel, maxLabel
-									return i.brightnessLabel.Layout(gtx)
+									lbl := material.Label(i.theme, i.theme.TextSize, "V%:")
+									lbl.Alignment = text.End
+									return lbl.Layout(gtx)
 								}),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									wd := innerWidth - 8 - maxLabel

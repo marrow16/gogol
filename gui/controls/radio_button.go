@@ -10,26 +10,30 @@ import (
 )
 
 func NewRadioButton(theme *material.Theme, enum *widget.Enum, key string, label string) *RadioButton {
-	s := material.RadioButton(theme, enum, key, label)
-	s.Size = 18
-	s.TextSize = theme.TextSize
 	return &RadioButton{
+		theme: theme,
+		enum:  enum,
+		label: label,
 		Key:   key,
-		style: s,
 	}
 }
 
 type RadioButton struct {
+	theme *material.Theme
+	enum  *widget.Enum
+	label string
 	Key   string
-	style material.RadioButtonStyle
 }
 
 func (b *RadioButton) Layout(gtx layout.Context) layout.Dimensions {
-	return b.style.Layout(gtx)
+	s := material.RadioButton(b.theme, b.enum, b.Key, b.label)
+	s.TextSize = b.theme.TextSize
+	s.Size = gtx.Metric.SpToDp(b.theme.TextSize) + 2
+	return s.Layout(gtx)
 }
 
 func (b *RadioButton) SetFocused(gtx layout.Context) {
-	if tag := enumTag(b.style.Group, b.Key); tag != nil {
+	if tag := enumTag(b.enum, b.Key); tag != nil {
 		gtx.Execute(key.FocusCmd{Tag: tag})
 	}
 }
@@ -43,7 +47,7 @@ func HandleRadioKeys(gtx layout.Context, radios ...*RadioButton) {
 	}
 	for i, radio := range radios {
 		rn := i
-		if tag := enumTag(radio.style.Group, radio.Key); tag != nil {
+		if tag := enumTag(radio.enum, radio.Key); tag != nil {
 			if gtx.Focused(tag) {
 				for {
 					ev, ok := gtx.Event(
@@ -64,7 +68,7 @@ func HandleRadioKeys(gtx layout.Context, radios ...*RadioButton) {
 							} else {
 								prev = radios[rn-1]
 							}
-							radio.style.Group.Value = prev.Key
+							radio.enum.Value = prev.Key
 							prev.SetFocused(gtx)
 						case key.NameRightArrow, key.NameDownArrow:
 							var next *RadioButton
@@ -73,7 +77,7 @@ func HandleRadioKeys(gtx layout.Context, radios ...*RadioButton) {
 							} else {
 								next = radios[0]
 							}
-							radio.style.Group.Value = next.Key
+							radio.enum.Value = next.Key
 							next.SetFocused(gtx)
 						}
 					}
