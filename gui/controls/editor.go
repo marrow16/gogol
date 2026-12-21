@@ -4,6 +4,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/text"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"strings"
@@ -14,6 +15,8 @@ type Editor struct {
 	monospaced bool
 	editor     widget.Editor
 	onChangeFn func(text string, gtx layout.Context)
+	showLines  int
+	fontSize   float32
 }
 
 func NewEditor(theme *material.Theme, fn func(text string, gtx layout.Context)) *Editor {
@@ -26,6 +29,16 @@ func NewEditor(theme *material.Theme, fn func(text string, gtx layout.Context)) 
 			Submit:     false,
 		},
 	}
+}
+
+func (i *Editor) MaxShowLines(n int) *Editor {
+	i.showLines = n
+	return i
+}
+
+func (i *Editor) FontSize(n float32) *Editor {
+	i.fontSize = n
+	return i
 }
 
 func (i *Editor) Mono() *Editor {
@@ -56,7 +69,17 @@ func (i *Editor) Layout(gtx layout.Context) layout.Dimensions {
 	bc, bt := Style.bordering(i.IsFocused(gtx))
 	return widget.Border{Color: bc, CornerRadius: 3, Width: bt}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			if i.showLines > 0 {
+				sz := measureText(gtx, i.theme, "Xy").Size.Y
+				if i.fontSize > 0 {
+					sz = int(float32(sz) * i.fontSize)
+				}
+				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = sz*i.showLines, sz*i.showLines
+			}
 			es := material.Editor(i.theme, &i.editor, "")
+			if i.fontSize > 0 {
+				es.TextSize = unit.Sp(float32(i.theme.TextSize) * i.fontSize)
+			}
 			if i.monospaced && Style.MonoFont != nil {
 				es.Font = *Style.MonoFont
 			}

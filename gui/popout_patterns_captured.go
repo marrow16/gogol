@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"bytes"
 	"errors"
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
@@ -20,25 +21,41 @@ import (
 )
 
 type capturedPatternsPopout struct {
-	parent        *menuPopup
-	core          *Core
-	chooser       *controls.Chooser[*patterns.Pattern]
-	previewMode   *widget.Enum
-	radioPreview  *controls.RadioButton
-	radioMetadata *controls.RadioButton
-	btnSave       *controls.Button
-	chkAddLibrary *controls.Checkbox
-	btnPlace      *controls.Button
-	btnPaste      *controls.Button
-	pasteTag      struct{}
-	btnRemove     *controls.Button
-	btnClear      *controls.Button
-	ruleClick     widget.Clickable
-	error         error
-	name          *controls.Input
-	filename      *controls.Input
-	origin        *controls.Input
-	comment       *controls.Editor
+	parent         *menuPopup
+	core           *Core
+	chooser        *controls.Chooser[*patterns.Pattern]
+	previewMode    *widget.Enum
+	radioPreview   *controls.RadioButton
+	radioMetadata  *controls.RadioButton
+	radioSource    *controls.RadioButton
+	btnSave        *controls.Button
+	chkAddLibrary  *controls.Checkbox
+	btnPlace       *controls.Button
+	btnPaste       *controls.Button
+	pasteTag       struct{}
+	btnRemove      *controls.Button
+	btnClear       *controls.Button
+	ruleClick      widget.Clickable
+	error          error
+	name           *controls.Input
+	filename       *controls.Input
+	origin         *controls.Input
+	comment        *controls.Editor
+	column         *controls.NumberInput[int]
+	row            *controls.NumberInput[int]
+	rle            *controls.Editor
+	btnUpdateRle   *controls.Button
+	btnRotate      *controls.Button
+	btnTrim        *controls.Button
+	btnReflectH    *controls.Button
+	btnReflectV    *controls.Button
+	btnShiftLeft   *controls.Button
+	btnShiftRight  *controls.Button
+	btnShiftUo     *controls.Button
+	btnShiftDown   *controls.Button
+	rleError       error
+	btnAddPosition *controls.Button
+	btnDelPosition *controls.Button
 	// pattern identification...
 	btnIdentify        *controls.Button
 	chkWithPhases      *controls.Checkbox
@@ -57,24 +74,40 @@ type capturedPatternsPopout struct {
 
 func newCapturedPatternsPopout(p *menuPopup, c *Core) *capturedPatternsPopout {
 	result := &capturedPatternsPopout{
-		parent:        p,
-		core:          c,
-		previewMode:   &widget.Enum{Value: previewImage},
-		btnSave:       controls.NewButton(theme, "Save"),
-		btnPlace:      controls.NewButton(theme, "Place"),
-		btnPaste:      controls.NewButton(theme, "Paste RLE"),
-		btnRemove:     controls.NewButton(theme, "Remove"),
-		btnClear:      controls.NewButton(theme, "Clear"),
-		chkAddLibrary: controls.NewCheckBox(theme, "Add to library", true),
-		btnIdentify:   controls.NewButton(theme, "Identify"),
-		chkWithPhases: controls.NewCheckBox(theme, "With phases", false),
+		parent:         p,
+		core:           c,
+		previewMode:    &widget.Enum{Value: previewImage},
+		btnSave:        controls.NewButton(theme, "Save"),
+		btnPlace:       controls.NewButton(theme, "Place"),
+		btnPaste:       controls.NewButton(theme, "Paste RLE"),
+		btnRemove:      controls.NewButton(theme, "Remove"),
+		btnClear:       controls.NewButton(theme, "Clear"),
+		btnAddPosition: controls.NewButton(theme, "Add"),
+		btnDelPosition: controls.NewButton(theme, "Remove"),
+		btnUpdateRle:   controls.NewButton(theme, "Update"),
+		btnRotate:      controls.NewButton(theme, "Rotate"),
+		btnTrim:        controls.NewButton(theme, "Trim"),
+		btnReflectH:    controls.NewButton(theme, "Reflect H."),
+		btnReflectV:    controls.NewButton(theme, "Reflect V."),
+		btnShiftLeft:   controls.NewButton(theme, "Left"),
+		btnShiftRight:  controls.NewButton(theme, "Right"),
+		btnShiftUo:     controls.NewButton(theme, "Up"),
+		btnShiftDown:   controls.NewButton(theme, "Down"),
+		chkAddLibrary:  controls.NewCheckBox(theme, "Add to library", true),
+		btnIdentify:    controls.NewButton(theme, "Identify"),
+		chkWithPhases:  controls.NewCheckBox(theme, "With phases", false),
 	}
 	result.radioPreview = controls.NewRadioButton(theme, result.previewMode, previewImage, "Preview")
 	result.radioMetadata = controls.NewRadioButton(theme, result.previewMode, previewMetadata, "Metadata")
+	result.radioSource = controls.NewRadioButton(theme, result.previewMode, previewSource, "Rle")
 	result.name = controls.NewInput(theme, "", 0, result.updateName)
 	result.filename = controls.NewInput(theme, "", 0, result.updateFilename)
 	result.origin = controls.NewInput(theme, "", 0, result.updateOrigin)
-	result.comment = controls.NewEditor(theme, result.updateComment)
+	result.comment = controls.NewEditor(theme, result.updateComment).MaxShowLines(6)
+	result.row = controls.NewNumberInput[int](theme, 4, -9999, 9999, 10, result.updateRow).
+		WithSpinner(true)
+	result.column = controls.NewNumberInput[int](theme, 4, -9999, 9999, 10, result.updateColumn).
+		WithSpinner(true)
 	result.chooser = controls.NewChooser[*patterns.Pattern](theme, 38,
 		c.settings.CapturedPatterns,
 		result.patternSelected,
@@ -82,6 +115,7 @@ func newCapturedPatternsPopout(p *menuPopup, c *Core) *capturedPatternsPopout {
 			return pattern.String()
 		},
 	)
+	result.rle = controls.NewEditor(theme, result.updateRle).FontSize(0.9).Mono().MaxShowLines(16)
 	return result
 }
 
@@ -113,11 +147,19 @@ func (p *capturedPatternsPopout) addCapturedPattern(pattern patterns.Pattern, ra
 				Cells:       slices.Clone(pattern.Cells),
 				Comments:    []string{"Captured by GoGoL"},
 				Origination: origin,
+				Position:    pattern.Position,
 				Rule:        &rule,
 				Filename:    name + ".rle"})
 		p.chooser.ResetItems(p.core.settings.CapturedPatterns)
 	}
 	p.chooser.SetText(name)
+}
+
+func (p *capturedPatternsPopout) updateRleEditor(patt patterns.Pattern) {
+	var buf bytes.Buffer
+	if err := patterns.PatternRleEncode(patt, &buf); err == nil {
+		p.rle.SetText(buf.String())
+	}
 }
 
 func (p *capturedPatternsPopout) updateName(text string) {
@@ -128,6 +170,7 @@ func (p *capturedPatternsPopout) updateName(text string) {
 			p.filename.SetText(patt.Filename)
 		}
 		patt.Name = text
+		p.updateRleEditor(*patt)
 		if p.chooser.Text() != text {
 			if text == "" {
 				p.chooser.SetText(patt.Filename)
@@ -150,6 +193,7 @@ func (p *capturedPatternsPopout) updateOrigin(text string) {
 	if c := p.chooser.CurrentItem(); c != nil {
 		patt := *c
 		patt.Origination = text
+		p.updateRleEditor(*patt)
 	}
 }
 
@@ -157,6 +201,37 @@ func (p *capturedPatternsPopout) updateComment(text string, _ layout.Context) {
 	if c := p.chooser.CurrentItem(); c != nil {
 		patt := *c
 		patt.Comments = strings.Split(text, "\n")
+		p.updateRleEditor(*patt)
+	}
+}
+
+func (p *capturedPatternsPopout) updateRle(text string, _ layout.Context) {
+	if c := p.chooser.CurrentItem(); c != nil {
+		_, p.rleError = patterns.PatternRleDecoder(strings.NewReader(text))
+	}
+}
+
+func (p *capturedPatternsPopout) updateRow(n int) {
+	if c := p.chooser.CurrentItem(); c != nil {
+		patt := *c
+		if len(patt.Position) > 1 {
+			patt.Position = []int{patt.Position[0], n}
+		} else {
+			patt.Position = []int{0, n}
+		}
+		p.updateRleEditor(*patt)
+	}
+}
+
+func (p *capturedPatternsPopout) updateColumn(n int) {
+	if c := p.chooser.CurrentItem(); c != nil {
+		patt := *c
+		if len(patt.Position) > 1 {
+			patt.Position = []int{n, patt.Position[1]}
+		} else {
+			patt.Position = []int{n, 0}
+		}
+		p.updateRleEditor(*patt)
 	}
 }
 
@@ -168,6 +243,16 @@ func (p *capturedPatternsPopout) patternSelected(pattern **patterns.Pattern) {
 		p.filename.SetText(patt.Filename)
 		p.origin.SetText(patt.Origination)
 		p.comment.SetText(strings.Join(patt.Comments, "\n"))
+		if len(patt.Position) > 1 {
+			p.column.SetValue(patt.Position[0])
+			p.row.SetValue(patt.Position[1])
+		}
+		var buf bytes.Buffer
+		if err := patterns.PatternRleEncode(*patt, &buf); err == nil {
+			p.rle.SetText(buf.String())
+		} else {
+			p.rle.SetText("")
+		}
 	}
 }
 
@@ -228,6 +313,7 @@ func (p *capturedPatternsPopout) layout(gtx layout.Context) layout.Dimensions {
 		// no patterns captured yet
 		return p.layoutNoPatterns(gtx)
 	}
+	controls.HandleRadioKeys(gtx, p.radioPreview, p.radioMetadata, p.radioSource)
 	m := measureText(gtx, "M")
 	currentPattern := p.chooser.CurrentItem()
 	p.previewMode.Update(gtx)
@@ -258,6 +344,150 @@ func (p *capturedPatternsPopout) layout(gtx layout.Context) layout.Dimensions {
 	if p.btnPaste.Clicked(gtx) {
 		gtx.Execute(clipboard.ReadCmd{Tag: &p.pasteTag})
 	}
+	if p.btnAddPosition.Clicked(gtx) {
+		if c := p.chooser.CurrentItem(); c != nil {
+			patt := *c
+			patt.Position = []int{0, 0}
+			p.row.SetValue(0)
+			p.column.SetValue(0)
+			p.updateRleEditor(*patt)
+		}
+	}
+	if p.btnDelPosition.Clicked(gtx) {
+		if c := p.chooser.CurrentItem(); c != nil {
+			patt := *c
+			patt.Position = []int{}
+			p.updateRleEditor(*patt)
+		}
+	}
+	if p.btnUpdateRle.Clicked(gtx) {
+		if c := p.chooser.CurrentItem(); c != nil {
+			patt := *c
+			if rPatt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+				if len(rPatt.Name) > 0 {
+					patt.Name = rPatt.Name
+					p.chooser.SetText(patt.Name)
+				}
+				patt.Width = rPatt.Width
+				patt.Height = rPatt.Height
+				patt.Origination = rPatt.Origination
+				patt.Cells = rPatt.Cells
+				patt.Rule = rPatt.Rule
+				patt.Comments = rPatt.Comments
+				patt.Position = rPatt.Position
+				patt.RelPosition = rPatt.RelPosition
+				p.cachedPattern = nil
+				p.cachedImage = nil
+				p.patternSelected(&patt)
+			} else {
+				p.rleError = err
+			}
+		}
+	}
+	if p.btnTrim.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.Trimmed()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnRotate.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.Rotated(patterns.Rotate90)
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnReflectH.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ReflectHorizontally()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnReflectV.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ReflectVertically()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnShiftLeft.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ShiftedLeft()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnShiftRight.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ShiftedRight()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnShiftUo.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ShiftedUp()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
+	if p.btnShiftDown.Clicked(gtx) {
+		if patt, err := patterns.PatternRleDecoder(strings.NewReader(p.rle.Text())); err == nil {
+			cp := patt.Clone()
+			pt := patt.ShiftedDown()
+			cp.Width = pt.Width
+			cp.Height = pt.Height
+			cp.Cells = pt.Cells
+			var buf bytes.Buffer
+			if err := patterns.PatternRleEncode(cp, &buf); err == nil {
+				p.rle.SetText(buf.String())
+			}
+		}
+	}
 	p.readPaste(gtx)
 	return popoutLayout(gtx, func(gtx layout.Context) layout.Dimensions {
 		dims := flexVertical(10,
@@ -266,6 +496,7 @@ func (p *capturedPatternsPopout) layout(gtx layout.Context) layout.Dimensions {
 				flexHorizontal(10,
 					rigid(p.radioPreview.Layout),
 					rigid(p.radioMetadata.Layout),
+					rigid(p.radioSource.Layout),
 				),
 				flexHorizontal(10,
 					rigid(p.btnPaste.Layout),
@@ -281,6 +512,21 @@ func (p *capturedPatternsPopout) layout(gtx layout.Context) layout.Dimensions {
 				switch {
 				case currentPattern == nil:
 					return layout.Dimensions{}
+				case p.previewMode.Value == previewSource:
+					return flexHorizontal(20,
+						rigid(p.btnUpdateRle.Layout),
+						conditionalRigid(p.rleError != nil, errorLabel(p.rleError),
+							flexHorizontal(16,
+								rigid(label("  ")),
+								rigid(p.btnTrim.Layout),
+								rigid(p.btnRotate.Layout),
+								rigid(p.btnReflectH.Layout),
+								rigid(p.btnReflectV.Layout),
+								rigid(p.btnShiftLeft.Layout),
+								rigid(p.btnShiftRight.Layout),
+								rigid(p.btnShiftUo.Layout),
+								rigid(p.btnShiftDown.Layout),
+							)))(gtx)
 				case p.previewMode.Value == previewMetadata:
 					return flexHorizontal(20,
 						rigid(p.btnSave.Layout),
@@ -326,19 +572,35 @@ func (p *capturedPatternsPopout) readPaste(gtx layout.Context) {
 
 func (p *capturedPatternsPopout) layoutPreview(gtx layout.Context, maxWd, maxHt int) layout.Dimensions {
 	currentPattern := p.chooser.CurrentItem()
+
 	switch {
 	case currentPattern == nil:
 		return verticalCenter(label("(select a pattern)", text.Middle))(gtx)
 	case p.previewMode.Value == previewMetadata:
-		return p.layoutPreviewMetadata(*currentPattern, gtx)
+		return p.layoutPreviewMetadata(*currentPattern, gtx, maxWd, maxHt)
+	case p.previewMode.Value == previewSource:
+		return p.layoutPreviewSource(*currentPattern, gtx, maxWd, maxHt)
 	default:
 		return p.layoutPreviewImage(*currentPattern, gtx, maxWd, maxHt)
 	}
 }
 
-func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern, gtx layout.Context) layout.Dimensions {
-	txtDim := measureText(gtx, "My")
-	labelMax := measureMaxText(gtx, font.Bold, "Size: ", "Filename: ", "Origin: ", "Comment: ")
+func (p *capturedPatternsPopout) layoutPreviewSource(pattern *patterns.Pattern, gtx layout.Context, _, maxHt int) layout.Dimensions {
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = maxHt, maxHt
+	dims := layout.Flex{Axis: layout.Vertical, Gap: 0}.Layout(gtx,
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = p.chooser.Width()
+			gtx.Constraints.Max.X = p.chooser.Width()
+			return p.rle.Layout(gtx)
+		}),
+	)
+	dims.Size.Y = maxHt
+	return dims
+}
+
+func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern, gtx layout.Context, _, maxHt int) layout.Dimensions {
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = maxHt, maxHt
+	labelMax := measureMaxText(gtx, font.Bold, "Size: ", "Filename: ", "Origin: ", "Comment: ", "Position: ")
 	if p.ruleClick.Clicked(gtx) && pattern.Rule != nil {
 		p.core.setRule(*pattern.Rule)
 	}
@@ -346,7 +608,7 @@ func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern
 	if r := pattern.Rule; r != nil {
 		ruleLbl = linkLabel(&p.ruleClick, r.Name())
 	}
-	return layout.Flex{Axis: layout.Vertical, Gap: 10, Spacing: layout.SpaceEnd}.Layout(gtx,
+	dims := layout.Flex{Axis: layout.Vertical, Gap: 10, Spacing: layout.SpaceEnd}.Layout(gtx,
 		rigid(flexHorizontal(20,
 			rigidLabel("Rule:", text.End, font.Bold, labelMax),
 			conditionalRigid(ruleLbl != nil, ruleLbl, nil),
@@ -354,6 +616,21 @@ func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern
 		rigid(flexHorizontal(20,
 			rigidLabel("Size:", text.End, font.Bold, labelMax),
 			flexed(label(strconv.Itoa(pattern.Width)+"w X "+strconv.Itoa(pattern.Height)+"h")),
+		)),
+		rigid(flexHorizontal(20,
+			rigidLabel("Position:", text.End, font.Bold, labelMax),
+			conditionalFlexed(len(pattern.Position) > 1,
+				flexHorizontal(8,
+					rigid(label("X:")),
+					rigid(p.column.Layout),
+					rigid(label("Y:")),
+					rigid(p.row.Layout),
+					rigid(p.btnDelPosition.Layout),
+				),
+				flexHorizontal(8,
+					rigid(label("(not specified)", font.Italic)),
+					rigid(p.btnAddPosition.Layout),
+				)),
 		)),
 		rigid(flexHorizontal(20,
 			rigidLabel("Name:", text.End, font.Bold, labelMax),
@@ -370,12 +647,12 @@ func (p *capturedPatternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern
 		rigid(flexHorizontal(20,
 			rigidLabel("Comment:", text.End, font.Bold, labelMax),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.Y = txtDim.Size.Y * 7
-				gtx.Constraints.Max.Y = gtx.Constraints.Min.Y
 				return p.comment.Layout(gtx)
 			}),
 		)),
 	)
+	dims.Size.Y = maxHt
+	return dims
 }
 
 func (p *capturedPatternsPopout) layoutPreviewImage(pattern *patterns.Pattern, gtx layout.Context, maxWd, maxHt int) layout.Dimensions {
@@ -393,19 +670,20 @@ func (p *capturedPatternsPopout) layoutPreviewImage(pattern *patterns.Pattern, g
 			p.cachedImage = imaging.ScaleSparse(img, scale)
 		} else {
 			cellSize := min((maxWd-1)/pattern.Width, (maxHt-1)/pattern.Height)
-			borders := cellSize > minCellSize
 			p.cachedImage = imaging.PatternImage(*pattern, imaging.Config{
 				CellSize:    cellSize,
-				Borders:     borders,
+				Borders:     cellSize > minCellSize,
 				AliveColor:  p.core.settings.CellAliveColor,
 				DeadColor:   p.core.settings.CellDeadColor,
 				BorderColor: p.core.settings.CellBorderColor,
 			})
 		}
 	}
-	return flexVertical(0,
+	dims := flexVertical(0,
 		rigidImage(p.cachedImage),
 	)(gtx)
+	dims.Size.Y = maxHt
+	return dims
 }
 
 const (
@@ -529,7 +807,13 @@ func (p *capturedPatternsPopout) hasFocus(gtx layout.Context) bool {
 		p.btnRemove.IsFocused(gtx) || p.btnClear.IsFocused(gtx) || p.btnPlace.IsFocused(gtx) || p.btnPaste.IsFocused(gtx) ||
 		p.name.IsFocused(gtx) || p.filename.IsFocused(gtx) ||
 		p.origin.IsFocused(gtx) || p.comment.IsFocused(gtx) ||
-		p.btnIdentify.IsFocused(gtx) || p.chkWithPhases.IsFocused(gtx) || gtx.Focused(&p.ruleClick)
+		p.btnIdentify.IsFocused(gtx) || p.chkWithPhases.IsFocused(gtx) || gtx.Focused(&p.ruleClick) ||
+		p.column.IsFocused(gtx) || p.row.IsFocused(gtx) ||
+		p.btnAddPosition.IsFocused(gtx) || p.btnDelPosition.IsFocused(gtx) ||
+		p.rle.IsFocused(gtx) || p.btnUpdateRle.IsFocused(gtx) ||
+		p.btnRotate.IsFocused(gtx) || p.btnTrim.IsFocused(gtx) || p.btnReflectH.IsFocused(gtx) || p.btnReflectV.IsFocused(gtx) ||
+		p.btnShiftLeft.IsFocused(gtx) || p.btnShiftRight.IsFocused(gtx) ||
+		p.btnShiftUo.IsFocused(gtx) || p.btnShiftDown.IsFocused(gtx)
 }
 
 func (p *capturedPatternsPopout) reset() {

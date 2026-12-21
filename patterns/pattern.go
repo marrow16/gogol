@@ -18,7 +18,8 @@ type Pattern struct {
 	Cells         []bool // flat slice of cells - rows x cols
 	Comments      []string
 	Origination   string
-	Coordinates   string
+	Position      []int
+	RelPosition   []int
 	Rule          *logic.Rule
 	Filename      string
 	CellsEncoding CellsEncoding // used for json marshalling
@@ -62,14 +63,20 @@ func (p Pattern) Trimmed() Pattern {
 			}
 		}
 	}
-	if maxRow == -1 {
+	if maxRow == -1 || maxCol == -1 {
 		// no live cells...
-		return Pattern{}
+		return Pattern{
+			Width:  1,
+			Height: 1,
+			Cells:  []bool{false},
+		}
 	}
 	width := maxCol - minCol + 1
 	height := maxRow - minRow + 1
 	if width == p.Width && height == p.Height {
-		return p
+		p2 := p
+		p2.Position = []int{0, 0}
+		return p2
 	}
 	cells := make([]bool, width*height)
 	for row := range height {
@@ -78,10 +85,11 @@ func (p Pattern) Trimmed() Pattern {
 		copy(cells[dst:dst+width], p.Cells[src:src+width])
 	}
 	return Pattern{
-		Width:  width,
-		Height: height,
-		Cells:  cells,
-		Rule:   p.Rule,
+		Width:    width,
+		Height:   height,
+		Cells:    cells,
+		Position: []int{minCol, minRow},
+		Rule:     p.Rule,
 	}
 }
 
@@ -148,12 +156,28 @@ func (p Pattern) Rotated(rotation Rotation) Pattern {
 	}
 }
 
-// Reflected returns a horizontally reflected version of the pattern
-func (p Pattern) Reflected() Pattern {
+// ReflectHorizontally returns a horizontally reflected version of the pattern
+func (p Pattern) ReflectHorizontally() Pattern {
 	cells := make([]bool, len(p.Cells))
 	for row := 0; row < p.Height; row++ {
 		for col := 0; col < p.Width; col++ {
 			cells[row*p.Width+(p.Width-1-col)] = p.Cells[row*p.Width+col]
+		}
+	}
+	return Pattern{
+		Width:  p.Width,
+		Height: p.Height,
+		Cells:  cells,
+		Rule:   p.Rule,
+	}
+}
+
+// ReflectVertically returns a vertically reflected version of the pattern
+func (p Pattern) ReflectVertically() Pattern {
+	cells := make([]bool, len(p.Cells))
+	for row := 0; row < p.Height; row++ {
+		for col := 0; col < p.Width; col++ {
+			cells[(p.Height-1-row)*p.Width+col] = p.Cells[row*p.Width+col]
 		}
 	}
 	return Pattern{
@@ -187,9 +211,11 @@ func (p Pattern) Clone() Pattern {
 		Name:        p.Name,
 		Width:       p.Width,
 		Height:      p.Height,
-		Cells:       append([]bool(nil), p.Cells...),
+		Cells:       slices.Clone(p.Cells),
+		Comments:    slices.Clone(p.Comments),
 		Origination: p.Origination,
-		Coordinates: p.Coordinates,
+		Position:    slices.Clone(p.Position),
+		RelPosition: slices.Clone(p.RelPosition),
 		Rule:        p.Rule,
 	}
 }
@@ -257,7 +283,7 @@ func (p Pattern) AllHashes() [][32]byte {
 	add(p.Rotated(Rotate90))
 	add(p.Rotated(Rotate180))
 	add(p.Rotated(Rotate270))
-	reflected := p.Reflected()
+	reflected := p.ReflectHorizontally()
 	add(reflected)
 	add(reflected.Rotated(Rotate90))
 	add(reflected.Rotated(Rotate180))
@@ -504,6 +530,7 @@ func (p Pattern) Phases(maxSteps int, populationFactor int, sizeFactor int) (pha
 		sizeFactor = 3
 	}
 	orig := p.Trimmed()
+	orig.Position = []int{0, 0}
 	phases = []Pattern{orig}
 	hash := orig.Hash()
 	seen := map[[32]byte]struct{}{
@@ -516,7 +543,9 @@ func (p Pattern) Phases(maxSteps int, populationFactor int, sizeFactor int) (pha
 	}
 	g, _ := logic.NewGrid(gh, gw, rule, logic.WrapAll, logic.DeadBoundary)
 	g.SetRule(rule)
-	orig.Draw(g, (gh-orig.Height)/2, (gw-orig.Width)/2, Rotate0)
+	row := (gh - orig.Height) / 2
+	col := (gw - orig.Width) / 2
+	orig.Draw(g, row, col, Rotate0)
 	initialPop := g.Population()
 	maxPop := initialPop * populationFactor
 	minPop := initialPop / populationFactor
@@ -540,6 +569,7 @@ func (p Pattern) Phases(maxSteps int, populationFactor int, sizeFactor int) (pha
 		}
 		pt, _ := NewPatternFromGrid(g)
 		pt = pt.Trimmed()
+		pt.Position = []int{pt.Position[0] - col, pt.Position[1] - row}
 		h := pt.Hash()
 		if _, ok := seen[h]; ok {
 			result = PhaseRepeat

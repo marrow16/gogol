@@ -137,6 +137,7 @@ func TestPattern_String(t *testing.T) {
 func TestPattern_Trimmed(t *testing.T) {
 	p, err := NewPattern("Glider", 5, []bool{
 		false, false, false, false, false,
+		false, false, false, false, false,
 		false, false, false, true, false,
 		false, true, false, true, false,
 		false, false, true, true, false,
@@ -145,6 +146,8 @@ func TestPattern_Trimmed(t *testing.T) {
 	pt := p.Trimmed()
 	require.Equal(t, 3, pt.Height)
 	require.Equal(t, 3, pt.Width)
+	require.Equal(t, 1, pt.Position[0])
+	require.Equal(t, 2, pt.Position[1])
 	assert.Equal(t, []bool{
 		false, false, true,
 		true, false, true,
@@ -153,6 +156,8 @@ func TestPattern_Trimmed(t *testing.T) {
 	pt = pt.Trimmed()
 	require.Equal(t, 3, pt.Height)
 	require.Equal(t, 3, pt.Width)
+	require.Equal(t, 0, pt.Position[0])
+	require.Equal(t, 0, pt.Position[1])
 	assert.Equal(t, []bool{
 		false, false, true,
 		true, false, true,
@@ -165,9 +170,9 @@ func TestPattern_Trimmed(t *testing.T) {
 		Cells:  []bool{false},
 	}
 	pt = p.Trimmed()
-	require.Equal(t, 0, pt.Height)
-	require.Equal(t, 0, pt.Width)
-	require.Len(t, pt.Cells, 0)
+	require.Equal(t, 1, pt.Height)
+	require.Equal(t, 1, pt.Width)
+	require.Len(t, pt.Cells, 1)
 
 	p = Pattern{}
 	pt = p.Trimmed()
@@ -184,7 +189,7 @@ func TestPattern_Reflected(t *testing.T) {
 		false, false, true, true, false,
 		false, false, false, false, false})
 	require.NoError(t, err)
-	pr := p.Trimmed().Reflected()
+	pr := p.Trimmed().ReflectHorizontally()
 	require.Equal(t, 3, pr.Height)
 	require.Equal(t, 3, pr.Width)
 	assert.Equal(t, []bool{
@@ -394,18 +399,47 @@ func TestPattern_Phases(t *testing.T) {
 		false, false, true,
 		true, false, true,
 		false, true, true}, phases[0].Cells)
+	assert.Equal(t, []int{0, 0}, phases[0].Position)
 	assert.Equal(t, []bool{
 		true, false, false,
 		false, true, true,
 		true, true, false}, phases[1].Cells)
+	assert.Equal(t, []int{1, 0}, phases[1].Position)
 	assert.Equal(t, []bool{
 		false, true, false,
 		false, false, true,
 		true, true, true}, phases[2].Cells)
+	assert.Equal(t, []int{1, 0}, phases[2].Position)
 	assert.Equal(t, []bool{
 		true, false, true,
 		false, true, true,
 		false, true, false}, phases[3].Cells)
+	assert.Equal(t, []int{1, 1}, phases[3].Position)
+
+	ptr := p.Rotated(Rotate90)
+	phases, reason = ptr.Phases(50, 4, 10)
+	require.Len(t, phases, 4)
+	require.Equal(t, PhaseRepeat, reason)
+	assert.Equal(t, []int{0, 0}, phases[0].Position)
+	assert.Equal(t, []int{0, 1}, phases[1].Position)
+	assert.Equal(t, []int{0, 1}, phases[2].Position)
+	assert.Equal(t, []int{-1, 1}, phases[3].Position)
+	ptr = p.Rotated(Rotate180)
+	phases, reason = ptr.Phases(50, 4, 10)
+	require.Len(t, phases, 4)
+	require.Equal(t, PhaseRepeat, reason)
+	assert.Equal(t, []int{0, 0}, phases[0].Position)
+	assert.Equal(t, []int{-1, 0}, phases[1].Position)
+	assert.Equal(t, []int{-1, 0}, phases[2].Position)
+	assert.Equal(t, []int{-1, -1}, phases[3].Position)
+	ptr = p.Rotated(Rotate270)
+	phases, reason = ptr.Phases(50, 4, 10)
+	require.Len(t, phases, 4)
+	require.Equal(t, PhaseRepeat, reason)
+	assert.Equal(t, []int{0, 0}, phases[0].Position)
+	assert.Equal(t, []int{0, -1}, phases[1].Position)
+	assert.Equal(t, []int{0, -1}, phases[2].Position)
+	assert.Equal(t, []int{1, -1}, phases[3].Position)
 
 	_, reason = p.Phases(0, 0, 0)
 	require.Equal(t, PhaseLimit, reason)
@@ -429,6 +463,7 @@ func TestPattern_Phases(t *testing.T) {
 	phases, reason = p.Phases(50, 4, 10)
 	require.Len(t, phases, 10)
 	require.Equal(t, PhaseRepeat, reason)
+	assert.Equal(t, []int{0, -1}, phases[9].Position)
 
 	p = MustNewPattern("Beacon", 6, []bool{
 		false, false, false, false, false, false,
@@ -441,6 +476,7 @@ func TestPattern_Phases(t *testing.T) {
 	phases, reason = p.Phases(50, 4, 10)
 	require.Len(t, phases, 2)
 	require.Equal(t, PhaseRepeat, reason)
+	assert.Equal(t, []int{0, 0}, phases[1].Position)
 
 	p, _ = NewPattern("", 3, []bool{
 		false, true, false,

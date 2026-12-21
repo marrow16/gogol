@@ -14,7 +14,8 @@ func TestPatternRleEncoderFull(t *testing.T) {
 #O Jason Summers
 #C A c/4 period 4 spaceship. At the time of its discovery, the Canada goose was the smallest known diagonal spaceship other than the glider, but this record has since been beaten
 #C first by Orion 2, and more recently by the crab.
-#C www.conwaylife.com/wiki/index.php?title=Canada_goose
+#P 1 2
+#R 3 4
 x = 13, y = 12, rule = B3/S23
 3o10b$o9b2ob$bo6b3obo$3b2o2b2o4b$4bo8b$8bo4b$4b2o3bo3b$3bobob2o4b$3bob
 o2bob2ob$2bo4b2o4b$2b2o9b$2b2o!`
@@ -33,6 +34,8 @@ o2bob2ob$2bo4b2o4b$2b2o9b$2b2o!`
 	require.Equal(t, p.Name, p2.Name)
 	require.Equal(t, p.Origination, p2.Origination)
 	require.Equal(t, p.Comments, p2.Comments)
+	require.Equal(t, p.Position, p2.Position)
+	require.Equal(t, p.RelPosition, p2.RelPosition)
 }
 
 func TestPatternRleEncoder(t *testing.T) {
