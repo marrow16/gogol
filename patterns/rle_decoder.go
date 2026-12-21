@@ -22,16 +22,26 @@ func PatternRleDecoder(r io.Reader) (result Pattern, err error) {
 			}
 			data.WriteString(line)
 		case strings.HasPrefix(line, "#N"):
-			result.Name = strings.TrimSpace(line[2:])
+			result.Name = strings.TrimLeft(line[2:], " \t")
 		case strings.HasPrefix(line, "#C") || strings.HasPrefix(line, "#c"):
-			result.Comments = append(result.Comments, strings.TrimSpace(line[2:]))
+			result.Comments = append(result.Comments, strings.TrimLeft(line[2:], " \t"))
 		case strings.HasPrefix(line, "#O"):
-			result.Origination = strings.TrimSpace(line[2:])
-		case strings.HasPrefix(line, "#P") || strings.HasPrefix(line, "#R"):
-			result.Coordinates = strings.TrimSpace(line[2:])
+			result.Origination = strings.TrimLeft(line[2:], " \t")
+		case strings.HasPrefix(line, "#P"):
+			for part := range strings.SplitSeq(strings.TrimLeft(line[2:], " \t"), " ") {
+				if n, err := strconv.Atoi(strings.Trim(part, " \t")); err == nil {
+					result.Position = append(result.Position, n)
+				}
+			}
+		case strings.HasPrefix(line, "#R"):
+			for part := range strings.SplitSeq(strings.TrimLeft(line[2:], " \t"), " ") {
+				if n, err := strconv.Atoi(strings.Trim(part, " \t")); err == nil {
+					result.RelPosition = append(result.RelPosition, n)
+				}
+			}
 		case strings.HasPrefix(line, "#r"):
 			var rule logic.Rule
-			rule, err = logic.NewRuleRle("", strings.TrimSpace(line[2:]))
+			rule, err = logic.NewRuleRle("", strings.TrimLeft(line[2:], " \t"))
 			if err != nil {
 				return
 			}
@@ -43,25 +53,25 @@ func PatternRleDecoder(r io.Reader) (result Pattern, err error) {
 				return
 			}
 			for _, p := range parts {
-				dims := strings.Split(strings.TrimSpace(p), "=")
+				dims := strings.Split(strings.Trim(p, " \t"), "=")
 				if len(dims) == 2 {
-					switch strings.TrimSpace(dims[0]) {
+					switch strings.Trim(dims[0], " \t") {
 					case "x":
 						var n int
-						if n, err = strconv.Atoi(strings.TrimSpace(dims[1])); err == nil {
+						if n, err = strconv.Atoi(strings.Trim(dims[1], " \t")); err == nil {
 							result.Width = n
 						} else {
 							err = errors.New("invalid RLE format - bad dimension line")
 						}
 					case "y":
 						var n int
-						if n, err = strconv.Atoi(strings.TrimSpace(dims[1])); err == nil {
+						if n, err = strconv.Atoi(strings.Trim(dims[1], " \t")); err == nil {
 							result.Height = n
 						} else {
 							err = errors.New("invalid RLE format - bad dimension line")
 						}
 					case "rule":
-						rle := strings.TrimSpace(strings.ToUpper(dims[1]))
+						rle := strings.Trim(strings.ToUpper(dims[1]), " \t")
 						if cAt := strings.Index(rle, ":"); cAt != -1 {
 							rle = rle[:cAt]
 						}

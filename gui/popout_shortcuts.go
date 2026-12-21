@@ -23,6 +23,7 @@ func newShortcutsPopout(p *menuPopup, c *Core) *shortcutsPopout {
 		parent:          p,
 		core:            c,
 		btnCreate:       controls.NewButton(theme, "Create"),
+		btnCreateJs:     controls.NewButton(theme, "Create from JavaScript"),
 		btnDelete:       controls.NewButton(theme, "Delete"),
 		btnRun:          controls.NewButton(theme, "Run"),
 		errorsList:      widget.List{Axis: layout.Vertical},
@@ -48,10 +49,13 @@ type shortcutsPopout struct {
 	parent        *menuPopup
 	core          *Core
 	chooser       *controls.Chooser[string]
+	focusChooser  bool
 	btnCreate     *controls.Button
+	btnCreateJs   *controls.Button
 	btnDelete     *controls.Button
 	btnRun        *controls.Button
 	editor        *controls.Editor
+	focusEditor   bool
 	syntaxCheckAt time.Time
 	syntaxErrors  []error
 	errorsList    widget.List
@@ -118,14 +122,35 @@ func (p *shortcutsPopout) layout(gtx layout.Context) layout.Dimensions {
 	selected := p.chooser.CurrentItem()
 	curr := p.chooser.Text()
 	isVars := selected != nil && *selected == variablesShortcutName
-	if p.btnCreate.Clicked(gtx) {
-		if selected == nil && curr != "" {
-			if _, exists := p.core.settings.Shortcuts[curr]; !exists {
-				p.core.settings.Shortcuts[curr] = []string{}
-				p.chooser.ResetItems(p.sortedShortcuts())
-				p.editor.SetText("")
-			}
+	if p.btnCreate.Clicked(gtx) && selected == nil && curr != "" {
+		if _, exists := p.core.settings.Shortcuts[curr]; !exists {
+			p.core.settings.Shortcuts[curr] = []string{}
+			p.chooser.ResetItems(p.sortedShortcuts())
+			p.editor.SetText("")
+			p.focusEditor = true
+			gtx.Execute(op.InvalidateCmd{})
+			return layout.Dimensions{}
 		}
+	}
+	if p.btnCreateJs.Clicked(gtx) && selected == nil && curr != "" {
+		p.core.showFileFinder("Select JavaScript", []string{".js"}, false, func(path string) {
+			if _, exists := p.core.settings.Shortcuts[curr]; !exists {
+				p.core.settings.Shortcuts[curr] = []string{"javascript:" + path}
+				p.chooser.ResetItems(p.sortedShortcuts())
+				p.editor.SetText("javascript:" + path)
+				p.focusEditor = true
+			}
+		}, func() {
+			p.focusChooser = true
+		})
+	}
+	if p.focusChooser {
+		p.focusChooser = false
+		p.chooser.SetFocused(gtx)
+	}
+	if p.focusEditor {
+		p.focusEditor = false
+		p.editor.SetFocused(gtx)
 	}
 	mt := measureText(gtx, "Xy")
 	ht := mt.Size.Y * 15
@@ -149,6 +174,7 @@ func (p *shortcutsPopout) layout(gtx layout.Context) layout.Dimensions {
 				conflict := p.isConflictKey(curr)
 				return flexHorizontal(20,
 					rigid(p.btnCreate.Layout),
+					rigid(p.btnCreateJs.Layout),
 					conditionalRigid(canKey, label("Key invocable"), nil),
 					conditionalRigid(canKey && conflict, label("(Overrides app key!)"), nil),
 				)(gtx)
@@ -191,12 +217,21 @@ func (p *shortcutsPopout) isConflictKey(k string) bool {
 	return strings.Contains("012345678 BCEGHLMNPRSXZ,.[];'", k)
 }
 
+func (p *shortcutsPopout) isButtonAssigned(sc string) (string, bool) {
+	for k, v := range p.core.settings.ExtraButtons {
+		if v == sc {
+			return k, true
+		}
+	}
+	return "", false
+}
+
 func (p *shortcutsPopout) layoutShortcut(gtx layout.Context, editorHt int) layout.Dimensions {
 	if p.btnDelete.Clicked(gtx) {
 		name := p.chooser.Text()
 		delete(p.core.settings.Shortcuts, name)
 		p.chooser.ResetItems(p.sortedShortcuts())
-		p.chooser.SetText("")
+		p.focusChooser = true
 		return layout.Dimensions{}
 	}
 	key := p.chooser.Text()
@@ -224,7 +259,7 @@ func (p *shortcutsPopout) layoutShortcut(gtx layout.Context, editorHt int) layou
 		if kbl.Len() > 0 {
 			kbl.WriteString("  ")
 		}
-		kbl.WriteString("(Overrides application key!)")
+		kbl.WriteString("(Overrides app key!)")
 	}
 	for k, v := range p.core.settings.ExtraButtons {
 		if v == key {
@@ -370,7 +405,7 @@ func (p *shortcutsPopout) hasFocus(gtx layout.Context) bool {
 		}
 	}
 	return p.chooser.IsFocused(gtx) ||
-		p.btnCreate.IsFocused(gtx) || p.btnDelete.IsFocused(gtx) || p.btnRun.IsFocused(gtx) ||
+		p.btnCreate.IsFocused(gtx) || p.btnCreateJs.IsFocused(gtx) || p.btnDelete.IsFocused(gtx) || p.btnRun.IsFocused(gtx) ||
 		p.editor.IsFocused(gtx) || p.addVarName.IsFocused(gtx)
 }
 

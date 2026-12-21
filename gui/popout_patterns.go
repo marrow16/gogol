@@ -53,6 +53,7 @@ const (
 	searchFilter    = "search"
 	previewImage    = "image"
 	previewMetadata = "metadata"
+	previewSource   = "source"
 )
 
 func newPatternsPopout(p *menuPopup, c *Core) *patternsPopout {
@@ -262,6 +263,7 @@ func (p *patternsPopout) layout(gtx layout.Context) layout.Dimensions {
 	gtx.Constraints.Min.Y = chd.Size.Y * 20
 	p.previewMode.Update(gtx)
 	p.resetPatterns(false)
+	controls.HandleRadioKeys(gtx, p.radioPreview, p.radioMetadata, p.radioSearch)
 	return popoutLayout(gtx, func(gtx layout.Context) layout.Dimensions {
 		dims := flexVertical(10,
 			rigid(p.chooser.Layout),
@@ -360,7 +362,7 @@ func (p *patternsPopout) layoutSearchFilter(gtx layout.Context) layout.Dimension
 }
 
 func (p *patternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern, gtx layout.Context) layout.Dimensions {
-	labelMax := measureMaxText(gtx, font.Bold, "Size: ", "Name: ", "Filename: ", "Origin: ", "Comment: ")
+	labelMax := measureMaxText(gtx, font.Bold, "Size: ", "Name: ", "Filename: ", "Origin: ", "Comment: ", "Position: ", "Relative: ")
 	if p.ruleClick.Clicked(gtx) && pattern.Rule != nil {
 		p.core.setRule(*pattern.Rule)
 	}
@@ -368,19 +370,33 @@ func (p *patternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern, gtx la
 	if r := pattern.Rule; r != nil {
 		ruleLbl = linkLabel(&p.ruleClick, r.Name())
 	}
+	var posLbl layout.Widget
+	if len(pattern.Position) > 1 {
+		posLbl = label("X: " + strconv.Itoa(pattern.Position[0]) + " Y: " + strconv.Itoa(pattern.Position[1]))
+	}
+	var relLbl layout.Widget
+	if len(pattern.RelPosition) > 1 {
+		relLbl = label("X: " + strconv.Itoa(pattern.RelPosition[0]) + " Y: " + strconv.Itoa(pattern.RelPosition[1]))
+	}
 	return flexVertical(0,
 		rigid(flexHorizontal(20,
 			rigidLabel("Rule:", text.End, font.Bold, labelMax),
 			conditionalRigid(ruleLbl != nil, ruleLbl, nil),
 		)),
 		rigid(flexHorizontal(20,
-			rigidLabel("Size:", text.End, font.Bold, labelMax),
-			flexed(label(strconv.Itoa(pattern.Width)+"w X "+strconv.Itoa(pattern.Height)+"h")),
-		)),
-		rigid(flexHorizontal(20,
 			rigidLabel("Name:", text.End, font.Bold, labelMax),
 			flexed(label(pattern.Name)),
 		)),
+		rigid(flexHorizontal(20,
+			rigidLabel("Size:", text.End, font.Bold, labelMax),
+			flexed(label(strconv.Itoa(pattern.Width)+"w X "+strconv.Itoa(pattern.Height)+"h")),
+		)),
+		conditionalRigid(posLbl != nil, flexHorizontal(20,
+			rigidLabel("Position:", text.End, font.Bold, labelMax),
+			flexed(posLbl)), nil),
+		conditionalRigid(relLbl != nil, flexHorizontal(20,
+			rigidLabel("Relative:", text.End, font.Bold, labelMax),
+			flexed(relLbl)), nil),
 		rigid(flexHorizontal(20,
 			rigidLabel("Filename:", text.End, font.Bold, labelMax),
 			flexed(func(gtx layout.Context) layout.Dimensions {
@@ -445,5 +461,4 @@ func (p *patternsPopout) hasFocus(gtx layout.Context) bool {
 		p.filterHeightMin.IsFocused(gtx) || p.filterHeightMax.IsFocused(gtx) ||
 		p.filterFilename.IsFocused(gtx) || p.filterOrigin.IsFocused(gtx) || p.filterComment.IsFocused(gtx) ||
 		p.btnFilterApply.IsFocused(gtx) || p.btnFilterClear.IsFocused(gtx)
-
 }

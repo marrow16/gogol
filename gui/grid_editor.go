@@ -509,7 +509,10 @@ func (e *editor) adjustRow(adj int) {
 
 func (e *editor) markedPattern() (pattern *patterns.Pattern) {
 	if e.marking && len(e.markingUnderlays) > 0 {
-		pattern = &e.markingUnderlays[len(e.markingUnderlays)-1].pattern
+		ul := e.markingUnderlays[len(e.markingUnderlays)-1]
+		pt := ul.pattern
+		pt.Position = []int{ul.col, ul.row}
+		pattern = &pt
 	}
 	return pattern
 }

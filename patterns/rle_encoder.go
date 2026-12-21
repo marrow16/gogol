@@ -13,6 +13,8 @@ const (
 	tagName        = 'N'
 	tagOrigination = 'O'
 	tagComment     = 'C'
+	tagPosition    = 'P'
+	tagRelPosition = 'R'
 )
 
 var (
@@ -25,6 +27,26 @@ func PatternRleEncode(p Pattern, w io.Writer) (err error) {
 	rw.writeTag(tagOrigination, p.Origination)
 	for _, line := range p.Comments {
 		rw.writeTag(tagComment, line)
+	}
+	if len(p.Position) > 0 {
+		var sb strings.Builder
+		for i, n := range p.Position {
+			if i > 0 {
+				sb.WriteByte(' ')
+			}
+			sb.WriteString(strconv.Itoa(n))
+		}
+		rw.writeTag(tagPosition, sb.String())
+	}
+	if len(p.RelPosition) > 0 {
+		var sb strings.Builder
+		for i, n := range p.RelPosition {
+			if i > 0 {
+				sb.WriteByte(' ')
+			}
+			sb.WriteString(strconv.Itoa(n))
+		}
+		rw.writeTag(tagRelPosition, sb.String())
 	}
 	rw.writeDimensions(p.Width, p.Height, p.Rule)
 	if p.Width > 0 && p.Height > 0 && len(p.Cells) == p.Width*p.Height {
