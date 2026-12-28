@@ -7,7 +7,9 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 	"github.com/marrow16/gogol/gui/help/images"
+	"golang.org/x/image/draw"
 	"html"
+	"image"
 	"image/png"
 	"slices"
 	"strconv"
@@ -131,7 +133,8 @@ func copyIndexHtml(hb *strings.Builder) {
 		:root {`)
 	for _, i := range allIcons {
 		var buf bytes.Buffer
-		if err := png.Encode(&buf, i.image); err == nil {
+		img := shrinkImage(i.image, 8)
+		if err := png.Encode(&buf, img); err == nil {
 			hb.WriteString("\n\t\t\t--img-")
 			hb.WriteString(i.alt)
 			hb.WriteString(`: url("data:image/png;base64,`)
@@ -148,6 +151,7 @@ func copyIndexHtml(hb *strings.Builder) {
 	hb.WriteString(`<div class="help"><div class="title"><span class="title">Index</span><div id="index" style="float:right;font-size:initial;">`)
 	hb.WriteString(`<details id="index-details"><summary>Index</summary><div class="details-content">`)
 	contents[Index].asHTML(hb, true)
+	hb.WriteString(`<hr><a href="#" class="link">Index</a>`)
 	hb.WriteString(`</div></details>`)
 	hb.WriteString(`</div></div><div id="0" class="content" showing>`)
 	contents[Index].asHTML(hb, true)
@@ -217,6 +221,13 @@ func copyHtml(hb *strings.Builder, t Topic, c content) {
 	hb.WriteString(`</body></html>`)
 }
 
+func shrinkImage(src image.Image, factor int) image.Image {
+	bounds := src.Bounds()
+	width, height := bounds.Dx()/factor, bounds.Dy()/factor
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), src, bounds, draw.Over, nil)
+	return dst
+}
 func safeHtml(s string) string {
 	return strings.ReplaceAll(html.EscapeString(s), "\n", "<br>")
 }
@@ -441,7 +452,8 @@ func (i icon) asHTML(hb *strings.Builder, full bool) {
 		return
 	}
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, i.image); err == nil {
+	img := shrinkImage(i.image, 8)
+	if err := png.Encode(&buf, img); err == nil {
 		hb.WriteString(`<img class="icon" src="data:image/png;base64,`)
 		data := buf.Bytes()
 		hb.WriteString(base64.StdEncoding.EncodeToString(data))

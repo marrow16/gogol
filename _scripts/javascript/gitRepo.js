@@ -47,6 +47,22 @@ function copyRle(dlg, url) {
     }
 }
 
+function addCaptured(url) {
+    try {
+        const response = http.Get(url);
+        if (response.StatusCode() === 200) {
+            const item = JSON.parse(response.Body());
+            if (item && item["encoding"] === "base64") {
+                const decoded = atob(item["content"]);
+                const patt = new Pattern(decoded);
+                addCapturedPattern(patt);
+            }
+        }
+    } catch (e) {
+        console.error("copy rle", e);
+    }
+}
+
 const dialog = [
     {
         type: "init",
@@ -122,18 +138,37 @@ const dialog = [
                 minWidth: 30
             },
             {
-                type: "button",
-                label: "Copy RLE",
-                onClick: (res, dlg) => {
-                    const selected = res["items"];
-                    if (selected >= 0 && selected < names.length) {
-                        const url = urls[names[selected]];
-                        if (url) {
-                            copyRle(dlg, url);
+                type: "group",
+                horizontal: true,
+                items: [
+                    {
+                        type: "button",
+                        label: "Add Captured",
+                        onClick: (res, dlg) => {
+                            const selected = res["items"];
+                            if (selected >= 0 && selected < names.length) {
+                                const url = urls[names[selected]];
+                                if (url) {
+                                    addCaptured(url);
+                                }
+                            }
+                        }
+                    },
+                    {
+                        type: "button",
+                        label: "Copy RLE",
+                        onClick: (res, dlg) => {
+                            const selected = res["items"];
+                            if (selected >= 0 && selected < names.length) {
+                                const url = urls[names[selected]];
+                                if (url) {
+                                    copyRle(dlg, url);
+                                }
+                            }
                         }
                     }
-                }
-            }
+                ]
+            },
         ]
     }
 ];

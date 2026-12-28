@@ -60,7 +60,7 @@ func (js *javascript) registerFunctions() {
 				v, err := fn(js, call.Arguments, true)
 				if err != nil {
 					js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
-					if js.rt.Get("exceptions").ToBoolean() {
+					if js.exceptions() {
 						panic(js.rt.ToValue(err.Error()))
 					}
 				}
@@ -80,7 +80,7 @@ func (js *javascript) registerFunctions() {
 			v, err := fn(js, call.Arguments)
 			if err != nil {
 				js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
-				if js.rt.Get("exceptions").ToBoolean() {
+				if js.exceptions() {
 					panic(js.rt.ToValue(err.Error()))
 				}
 			}
@@ -105,7 +105,7 @@ func (js *javascript) wrapFunction(name string, fn func(*javascript, []goja.Valu
 		v, err := fn(js, call.Arguments, false)
 		if err != nil {
 			js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, name)...)
-			if js.rt.Get("exceptions").ToBoolean() {
+			if js.exceptions() {
 				panic(js.rt.ToValue(err.Error()))
 			}
 		}
@@ -1301,7 +1301,7 @@ var jsFunctions = map[string]func(*javascript, []goja.Value, bool) (any, error){
 			default:
 				return nil, errors.New("not a pattern arg")
 			}
-			js.core.statusBar.menuPopup.capturedPatternsPopout.addCapturedPattern(pattern, false)
+			js.core.statusBar.menuPopup.capturedPatternsPopout.addCapturedPattern(pattern, true)
 		}
 		return nil, nil
 	},
@@ -2085,6 +2085,13 @@ func (s *StatisticsInstrumentWrapper) StepsCount() int {
 	return -1
 }
 
+func (s *StatisticsInstrumentWrapper) Step() int {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.Step()
+	}
+	return -1
+}
+
 func (s *StatisticsInstrumentWrapper) Latest() *logic.StepStatistic {
 	if s.core.instrumentStatistics != nil {
 		result := s.core.instrumentStatistics.Latest()
@@ -2100,6 +2107,13 @@ func (s *StatisticsInstrumentWrapper) Last(n int) []logic.StepStatistic {
 	return nil
 }
 
+func (s *StatisticsInstrumentWrapper) First(n int, max int) []logic.StepStatistic {
+	if s.core.instrumentStatistics != nil {
+		return s.core.instrumentStatistics.First(n)
+	}
+	return nil
+}
+
 func (s *StatisticsInstrumentWrapper) Stats() []logic.StepStatistic {
 	if s.core.instrumentStatistics != nil {
 		return s.core.instrumentStatistics.Stats()
@@ -2107,16 +2121,9 @@ func (s *StatisticsInstrumentWrapper) Stats() []logic.StepStatistic {
 	return nil
 }
 
-func (s *StatisticsInstrumentWrapper) Since(stepNo uint64) []logic.StepStatistic {
+func (s *StatisticsInstrumentWrapper) Since(stepNo int, max int) []logic.StepStatistic {
 	if s.core.instrumentStatistics != nil {
-		raw := s.core.instrumentStatistics.Stats()
-		if idx := slices.IndexFunc(raw, func(stat logic.StepStatistic) bool {
-			return stat.Step > stepNo
-		}); idx != -1 {
-			return raw[idx:]
-		} else {
-			return []logic.StepStatistic{}
-		}
+		return s.core.instrumentStatistics.Since(stepNo, max)
 	}
 	return nil
 }

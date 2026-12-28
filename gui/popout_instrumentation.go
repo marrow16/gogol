@@ -43,6 +43,9 @@ type instrumentationPopout struct {
 	btnHeatMapReveal *controls.Button
 	btnHeatMapSave   *controls.Button
 	selectHeatMap    *controls.Select[logic.HeatMapperType]
+	// statistics...
+	chkStatistics      *controls.Checkbox
+	btnStatisticsReset *controls.Button
 }
 
 type animationResult struct {
@@ -56,19 +59,21 @@ func newInstrumentationPopout(p *menuPopup, c *Core) *instrumentationPopout {
 		animFormat = "gif"
 	}
 	result := &instrumentationPopout{
-		parent:           p,
-		core:             c,
-		chkRepeatDetect:  controls.NewCheckBox(theme, "Repeat Detect", c.instrumentRepeat != nil),
-		btnRepeatReset:   controls.NewButton(theme, "Reset"),
-		btnRepeatSave:    controls.NewButton(theme, "Save Report"),
-		chkRecord:        controls.NewCheckBox(theme, "Record", c.instrumentRecord != nil),
-		btnRecordReset:   controls.NewButton(theme, "Reset"),
-		btnSaveAnimation: controls.NewButton(theme, "Save Animation"),
-		animationFormat:  &widget.Enum{Value: animFormat},
-		chkHeatMap:       controls.NewCheckBox(theme, "Heat Mapping", c.instrumentHeatMap != nil),
-		btnHeatMapReset:  controls.NewButton(theme, "Reset"),
-		btnHeatMapReveal: controls.NewButton(theme, "Reveal"),
-		btnHeatMapSave:   controls.NewButton(theme, "Save Image"),
+		parent:             p,
+		core:               c,
+		chkRepeatDetect:    controls.NewCheckBox(theme, "Repeat Detect", c.instrumentRepeat != nil),
+		btnRepeatReset:     controls.NewButton(theme, "Reset"),
+		btnRepeatSave:      controls.NewButton(theme, "Save Report"),
+		chkRecord:          controls.NewCheckBox(theme, "Record", c.instrumentRecord != nil),
+		btnRecordReset:     controls.NewButton(theme, "Reset"),
+		btnSaveAnimation:   controls.NewButton(theme, "Save Animation"),
+		animationFormat:    &widget.Enum{Value: animFormat},
+		chkHeatMap:         controls.NewCheckBox(theme, "Heat Mapping", c.instrumentHeatMap != nil),
+		btnHeatMapReset:    controls.NewButton(theme, "Reset"),
+		btnHeatMapReveal:   controls.NewButton(theme, "Reveal"),
+		btnHeatMapSave:     controls.NewButton(theme, "Save Image"),
+		chkStatistics:      controls.NewCheckBox(theme, "Statistics", c.instrumentStatistics != nil),
+		btnStatisticsReset: controls.NewButton(theme, "Reset"),
 	}
 	result.selectHeatMap = controls.NewSelect[logic.HeatMapperType](theme, 0, []logic.HeatMapperType{
 		logic.ActivityHeatMapper,
@@ -107,6 +112,7 @@ func (p *instrumentationPopout) reset() {
 		af = "gif"
 	}
 	p.animationFormat.Value = af
+	p.chkStatistics.SetChecked(p.core.instrumentStatistics != nil)
 }
 
 func (p *instrumentationPopout) layout(gtx layout.Context) layout.Dimensions {
@@ -157,6 +163,24 @@ func (p *instrumentationPopout) layout(gtx layout.Context) layout.Dimensions {
 				return desc.Layout(gtx)
 			} else if p.core.instrumentHeatMap != nil {
 				return p.layoutHeatMap(gtx)
+			}
+			return layout.Dimensions{}
+		}),
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
+			horizontalLine(gtx, borderColor, width, 1)
+			return layout.Dimensions{Size: image.Point{X: width, Y: 1}}
+		}),
+		rigidFixedWidth(p.chkStatistics.Layout, width, 0),
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			if !p.chkStatistics.Checked() {
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
+				desc := material.Label(theme, theme.TextSize, "Accumulates grid activity for each step (population, changes, births & deaths).")
+				desc.TextSize = desc.TextSize - 2
+				desc.Font.Style = font.Italic
+				return desc.Layout(gtx)
+			} else if p.core.instrumentStatistics != nil {
+				return p.layoutStatistics(gtx)
 			}
 			return layout.Dimensions{}
 		}),
@@ -217,6 +241,12 @@ func (p *instrumentationPopout) update(gtx layout.Context) {
 	}
 	if p.btnHeatMapSave.Clicked(gtx) {
 		p.core.saveHeatMapImage(nil)
+	}
+	if p.chkStatistics.Update(gtx) {
+		p.core.setInstrumentationStatistics(p.chkStatistics.Checked())
+	}
+	if p.btnStatisticsReset.Clicked(gtx) {
+		p.core.setInstrumentationStatistics(true)
 	}
 }
 
@@ -365,11 +395,24 @@ func (p *instrumentationPopout) layoutHeatMap(gtx layout.Context) layout.Dimensi
 	))
 }
 
+func (p *instrumentationPopout) layoutStatistics(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Left: 16, Bottom: 4}.Layout(gtx, flexVertical(0,
+		rigid(flexHorizontal(20,
+			rigidLabel("Steps:", text.End, 0, 0),
+			rigidLabel(commas(strconv.FormatInt(int64(p.core.instrumentStatistics.StepsCount()-1), 10)), 0, 0, 0),
+		)),
+		rigid(flexHorizontal(20,
+			rigid(inset(4, 4, 0, 0, p.btnStatisticsReset.Layout)),
+		)),
+	))
+}
+
 func (p *instrumentationPopout) hasFocus(gtx layout.Context) bool {
 	_, animRadios := p.animationFormat.Focused()
 	return animRadios || p.skipBackBy.IsFocused(gtx) ||
-		p.chkRecord.IsFocused(gtx) || p.chkRepeatDetect.IsFocused(gtx) || p.chkHeatMap.IsFocused(gtx) ||
+		p.chkRecord.IsFocused(gtx) || p.chkRepeatDetect.IsFocused(gtx) || p.chkHeatMap.IsFocused(gtx) || p.chkStatistics.IsFocused(gtx) ||
 		p.selectHeatMap.IsFocused(gtx) ||
 		p.btnRepeatReset.IsFocused(gtx) || p.btnRepeatSave.IsFocused(gtx) || p.btnRecordReset.IsFocused(gtx) || p.btnSaveAnimation.IsFocused(gtx) ||
-		p.btnHeatMapReset.IsFocused(gtx) || p.btnHeatMapReveal.IsFocused(gtx) || p.btnHeatMapSave.IsFocused(gtx)
+		p.btnHeatMapReset.IsFocused(gtx) || p.btnHeatMapReveal.IsFocused(gtx) || p.btnHeatMapSave.IsFocused(gtx) ||
+		p.btnStatisticsReset.IsFocused(gtx)
 }

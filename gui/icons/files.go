@@ -407,6 +407,18 @@ var buttonOmega []byte
 //go:embed button-omega.dk.png
 var buttonOmegaDark []byte
 
+//go:embed pin.png
+var pin []byte
+
+//go:embed pin.dk.png
+var pinDark []byte
+
+//go:embed unpin.png
+var unpin []byte
+
+//go:embed unpin.dk.png
+var unpinDark []byte
+
 var (
 	Backward     = mustSwappableImage(backward, backwardDark)
 	Burger       = mustSwappableImage(burger, burgerDark)
@@ -471,6 +483,8 @@ var (
 	Stop         = mustSwappableImage(stop, stopDark)
 	ZoomIn       = mustSwappableImage(zoomIn, zoomInDark)
 	ZoomOut      = mustSwappableImage(zoomOut, zoomOutDark)
+	Pin          = mustSwappableImage(pin, pinDark)
+	UnPin        = mustSwappableImage(unpin, unpinDark)
 
 	Names = map[string]image.Image{
 		"backward":     Backward,
@@ -536,6 +550,8 @@ var (
 		"stop":         Stop,
 		"zoomIn":       ZoomIn,
 		"zoomOut":      ZoomOut,
+		"pin":          Pin,
+		"unpin":        UnPin,
 	}
 	Folder   = mustImage(folder)
 	FileRLE  = mustImage(fileRLE)

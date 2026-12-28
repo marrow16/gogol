@@ -1,9 +1,18 @@
 /*
     populationControl.js
     A shortcut script to display a dialog that enables manipulation of the grid population
+    Also shows windows for:
+    * Live Statistics (using liveStatistics.js)
+    * Live Heat Map (using liveHeatMap.js)
  */
 // turn exceptions on...
 exceptions = true;
+
+const lsw = require("./liveStatistics.js");
+const lhmw = require("./liveHeatMap.js");
+const title = "Population Control";
+const asWindow = true;
+let topMost = false;
 
 // shortcut variable names...
 const varPrefix = "pop_";
@@ -26,6 +35,8 @@ const ctrlCurrent = "current",
     showPruned = "show-pruned",
     showStepped = "show-stepped";
 
+const size = gridWidth() * gridHeight();
+
 function initial(name, def) {
     let result = parseInt(variable(name), 10);
     if (Number.isNaN(result)) {
@@ -35,7 +46,6 @@ function initial(name, def) {
 }
 function updateCurrent(dlg) {
     const pop = population();
-    const size = gridWidth() * gridHeight();
     const txt = formatNumber(pop) + " / " + formatNumber(size);
     dlg.Set(ctrlCurrent, txt);
     const perc = (pop / size) * 100;
@@ -49,7 +59,7 @@ function formatNumber(n) {
 const dialog = [
     {
         type: "init",
-        hide: ["cancel"],
+        hide: ["ok", "cancel"],
         func: (res, dlg) => {
             updateCurrent(dlg);
         },
@@ -76,8 +86,47 @@ const dialog = [
         }
     },
     {
-        type: "ok",
-        label: "Done"
+        type: "group",
+        horizontal: true,
+        gap: 4,
+        when: (res, dlg) => {
+            return asWindow;
+        },
+        items: [
+            {
+                type: "iconButton",
+                image: "close",
+                onClick: (res, dlg) => {
+                    dlg.Close();
+                }
+            },
+            {
+                type: "label",
+                label: title,
+                when: (res, dlg) => {
+                    return !dlg.WindowFocused();
+                }
+            },
+            {
+                type: "label",
+                label: title,
+                bold: true,
+                when: (res, dlg) => {
+                    return dlg.WindowFocused();
+                }
+            },
+            {
+                type: "iconButton",
+                image: "pin",
+                when: (res, dlg) => {
+                    return !topMost;
+                },
+                onClick: (res, dlg) => {
+                    topMost = true;
+                    dlg.Top();
+                }
+            }
+        ]
     },
     {
         type: "group",
@@ -124,7 +173,6 @@ const dialog = [
         horizontal: true,
         when: (res, dlg) => {
             if (running() || res[showStepped]) {
-                const size = gridWidth() * gridHeight();
                 const chgs = changes();
                 if (chgs === 0 && !res[showStepped]) {
                     return false;
@@ -227,6 +275,27 @@ const dialog = [
         ]
     },
     {
+        type: "group",
+        horizontal: true,
+        label: " ",
+        items: [
+            {
+                type: "button",
+                label: "Live Statistics",
+                onClick: (res, dlg) => {
+                    lsw.ShowWindow();
+                }
+            },
+            {
+                type: "button",
+                label: "Live Heat Map",
+                onClick: (res, dlg) => {
+                    lhmw.ShowWindow();
+                }
+            }
+        ]
+    },
+    {
         type: "separator",
         width: 25
     },
@@ -260,6 +329,16 @@ const dialog = [
                 onClick: function (res, dlg) {
                     dlg.Set(showPruned, false);
                     randomizePopulation(res[ctrlRandomization]);
+                    dlg.Set(showStepped, false);
+                    updateCurrent(dlg);
+                }
+            },
+            {
+                type: "button",
+                label: "Clear",
+                onClick: function (res, dlg) {
+                    dlg.Set(showPruned, false);
+                    clear();
                     dlg.Set(showStepped, false);
                     updateCurrent(dlg);
                 }
@@ -383,10 +462,11 @@ const dialog = [
                 }
             }
         ]
-    },
-    {
-        type: "separator",
-        width: 25
     }
 ];
-promptDialog("Population Control", dialog);
+if (asWindow) {
+    const dlg = new Dialog(title, dialog);
+    dlg.ShowWindow({padding: 4, top: topMost, autoSize: true, titleBar: false});
+} else {
+    promptDialog(title, dialog);
+}

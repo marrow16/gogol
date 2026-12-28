@@ -51,6 +51,10 @@ type javascript struct {
 	callStack []string
 }
 
+func (js *javascript) exceptions() bool {
+	return js.rt.GlobalObject().Get("exceptions").ToBoolean()
+}
+
 func (js *javascript) requireLoader(path string) (data []byte, err error) {
 	if path, err = js.basePath.resolve(path, false); err == nil {
 		data, err = os.ReadFile(path)
@@ -73,7 +77,7 @@ func (js *javascript) run(src string) (err error) {
 
 func (js *javascript) logError(err error, fname string) {
 	js.core.shortcutErrorLogger.Error(err, js.callStack, &js.ah, jsCallInfo(js.rt, fname)...)
-	if js.rt.Get("exceptions").ToBoolean() {
+	if js.exceptions() {
 		panic(js.rt.ToValue(err.Error()))
 	}
 }
@@ -90,6 +94,7 @@ func (c *Core) createJavascriptRuntime(ah shortcuts.ActionHolder, basePath strin
 	}
 	registry := require.NewRegistry(require.WithLoader(result.requireLoader))
 	registry.Enable(rt)
+	_ = rt.GlobalObject().Set("exceptions", false)
 	result.registerFunctions()
 	return result
 }

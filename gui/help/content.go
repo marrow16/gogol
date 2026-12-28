@@ -15,11 +15,21 @@ var (
 	iconZoomIn       = icon{alt: "zoom-in", image: icons.ZoomIn}
 	iconZoomOut      = icon{alt: "zoom-out", image: icons.ZoomOut}
 	iconA            = icon{alt: "button-a", image: icons.ButtonA}
-	iconB            = icon{alt: "button-b", image: icons.ButtonB}
-	iconC            = icon{alt: "button-c", image: icons.ButtonC}
-	iconD            = icon{alt: "button-d", image: icons.ButtonD}
-	iconE            = icon{alt: "button-e", image: icons.ButtonE}
-	iconF            = icon{alt: "button-f", image: icons.ButtonF}
+	iconZ            = icon{alt: "button-z", image: icons.ButtonZ}
+	icon0            = icon{alt: "button-0", image: icons.Button0}
+	icon9            = icon{alt: "button-9", image: icons.Button9}
+	iconPlus         = icon{alt: "button-plus", image: icons.Plus}
+	iconMinus        = icon{alt: "button-minus", image: icons.Minus}
+	iconGamma        = icon{alt: "button-Gamma", image: icons.ButtonGamma}
+	iconDelta        = icon{alt: "button-Delta", image: icons.ButtonDelta}
+	iconTheta        = icon{alt: "button-Theta", image: icons.ButtonTheta}
+	iconLambda       = icon{alt: "button-Lambda", image: icons.ButtonLambda}
+	iconXi           = icon{alt: "button-Xi", image: icons.ButtonXi}
+	iconPi           = icon{alt: "button-Pi", image: icons.ButtonPi}
+	iconSigma        = icon{alt: "button-Sigma", image: icons.ButtonSigma}
+	iconPhi          = icon{alt: "button-Phi", image: icons.ButtonPhi}
+	iconPsi          = icon{alt: "button-Psi", image: icons.ButtonPsi}
+	iconOmega        = icon{alt: "button-Omega", image: icons.ButtonOmega}
 	allIcons         = []icon{
 		iconBackward,
 		iconBurger,
@@ -30,7 +40,8 @@ var (
 		iconStep,
 		iconZoomIn,
 		iconZoomOut,
-		iconA, iconB, iconC, iconD, iconE, iconF,
+		iconA, iconZ, icon0, icon9, iconPlus, iconMinus,
+		iconGamma, iconDelta, iconTheta, iconLambda, iconXi, iconPi, iconSigma, iconPhi, iconPsi, iconOmega,
 	}
 )
 

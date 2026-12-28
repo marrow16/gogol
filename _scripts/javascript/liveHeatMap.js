@@ -1,6 +1,3 @@
-// turn exceptions on...
-exceptions = true;
-
 const heatMapTypes = [
     "Activity",
     "Age",
@@ -12,14 +9,13 @@ const heatMapTypes = [
 ];
 
 let heatMapType = heatMap();
-if (!heatMapType) {
-    heatMapType = "Activity";
-    heatMap("All");
-}
 let width = gridWidth();
 let height = gridHeight();
 let zoom = 0.5;
+let onStep = -1;
 let imageLiveHeatMap = new Image(width, height);
+const title = "Live Heat Map"
+let topMost = false;
 
 function updateHeatMap(dlg) {
     const wd = gridWidth(), ht = gridHeight();
@@ -31,7 +27,7 @@ function updateHeatMap(dlg) {
         ctrl.SetImage(imageLiveHeatMap);
         ctrl.Width(width * zoom);
     }
-    const upd = heatMapImage({cellSize: 1}, heatMapType);
+    const upd = heatMapImage({cellSize: 1, borders: false}, heatMapType);
     if (upd) {
         imageLiveHeatMap.DrawImage(0, 0, upd);
     }
@@ -52,6 +48,7 @@ const dlgDef = [
     {
         type: "group",
         horizontal: true,
+        gap: 4,
         items: [
             {
                 type: "iconButton",
@@ -62,7 +59,29 @@ const dlgDef = [
             },
             {
                 type: "label",
-                label: "Live Heat Map",
+                label: title,
+                when: (res, dlg) => {
+                    return !dlg.WindowFocused();
+                }
+            },
+            {
+                type: "label",
+                label: title,
+                bold: true,
+                when: (res, dlg) => {
+                    return dlg.WindowFocused();
+                }
+            },
+            {
+                type: "iconButton",
+                image: "pin",
+                when: (res, dlg) => {
+                    return !topMost;
+                },
+                onClick: (res, dlg) => {
+                    topMost = true;
+                    dlg.Top();
+                }
             }
         ]
     },
@@ -79,23 +98,62 @@ const dlgDef = [
             }
             const ctrl = dlg.Control("liveHeatmapImage");
             ctrl.Width(width * zoom);
+        },
+        when: (res, dlg) => {
+            const step = stepCount();
+            if (onStep !== step) {
+                onStep = step;
+                updateHeatMap(dlg);
+            }
+            return true;
         }
     },
     {
-        type: "select",
-        name: "heatmapType",
-        options: heatMapTypes,
-        wrap: true,
-        when: (res, dlg) => {
-            return heatMap() === "All";
-        }
-    },
-];
-const dlg = new Dialog("Live Heat Map", dlgDef);
-dlg.OnTimer(100, (res, dlg) => {
-    if (dlg) {
-        updateHeatMap(dlg);
-        dlg.Invalidate();
+        type: "group",
+        horizontal: true,
+        items: [
+            {
+                type: "select",
+                name: "heatmapType",
+                options: heatMapTypes,
+                wrap: true,
+                when: (res, dlg) => {
+                    return heatMap() === "All";
+                }
+            },
+            {
+                type: "button",
+                label: "Reset",
+                onClick: (res, dlg) => {
+                    const wasRunning = running();
+                    heatMap(heatMap());
+                    updateHeatMap(dlg);
+                    if (wasRunning) {
+                        run();
+                    }
+                }
+            }
+        ]
     }
-});
-dlg.ShowWindow({top: true, autoSize: true, padding: 4, titleBar: false});
+];
+const dialog = new Dialog(title, dlgDef);
+
+function ShowWindow() {
+    if (!heatMapType) {
+        heatMapType = "Activity";
+        heatMap("All");
+    }
+    dialog.ShowWindow({top: topMost, autoSize: true, padding: 4, titleBar: false});
+}
+
+// is this called by require()?
+if (typeof module === "undefined") {
+    // not required
+    exceptions = true;
+    ShowWindow();
+} else {
+    // required - set exports...
+    module.exports = {
+        ShowWindow,
+    };
+}

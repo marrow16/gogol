@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"cmp"
 	"iter"
 	"slices"
 	"time"
@@ -75,6 +76,13 @@ func (s *StatisticsInstrument) StepsCount() int {
 	return result
 }
 
+func (s *StatisticsInstrument) Step() int {
+	s.grid.mutex.Lock()
+	result := s.step
+	s.grid.mutex.Unlock()
+	return int(result)
+}
+
 func (s *StatisticsInstrument) Latest() (result StepStatistic) {
 	s.grid.mutex.Lock()
 	if len(s.stats) > 0 {
@@ -84,12 +92,39 @@ func (s *StatisticsInstrument) Latest() (result StepStatistic) {
 	return result
 }
 
+func (s *StatisticsInstrument) First(n int) (result []StepStatistic) {
+	s.grid.mutex.Lock()
+	defer s.grid.mutex.Unlock()
+	if n > 0 {
+		n = min(n, len(s.stats))
+		result = slices.Clone(s.stats[:n])
+	}
+	return result
+}
+
 func (s *StatisticsInstrument) Last(n int) (result []StepStatistic) {
 	s.grid.mutex.Lock()
 	defer s.grid.mutex.Unlock()
 	if n > 0 {
 		n = min(n, len(s.stats))
 		result = slices.Clone(s.stats[len(s.stats)-n:])
+	}
+	return result
+}
+
+func (s *StatisticsInstrument) Since(step int, max int) (result []StepStatistic) {
+	s.grid.mutex.Lock()
+	defer s.grid.mutex.Unlock()
+	idx, found := slices.BinarySearchFunc(s.stats, uint64(step), func(a StepStatistic, b uint64) int {
+		return cmp.Compare(a.Step, b)
+	})
+	if found {
+		idx++
+	}
+	result = slices.Clone(s.stats[idx:])
+	if max > 0 {
+		max = min(max, len(result))
+		result = result[len(result)-max:]
 	}
 	return result
 }
