@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"bytes"
 	"github.com/marrow16/gogol/gui/controls"
 	"image"
 	"slices"
@@ -24,6 +25,8 @@ type patternsPopout struct {
 	previewMode   *widget.Enum
 	radioPreview  *controls.RadioButton
 	radioMetadata *controls.RadioButton
+	radioSource   *controls.RadioButton
+	rle           *controls.Editor
 	radioSearch   *controls.RadioButton
 	ruleClick     widget.Clickable
 	btnPlace      *controls.Button
@@ -80,6 +83,7 @@ func newPatternsPopout(p *menuPopup, c *Core) *patternsPopout {
 	result.filterRuleCurrent.ReadOnly(true)
 	result.radioPreview = controls.NewRadioButton(theme, result.previewMode, previewImage, "Preview")
 	result.radioMetadata = controls.NewRadioButton(theme, result.previewMode, previewMetadata, "Metadata")
+	result.radioSource = controls.NewRadioButton(theme, result.previewMode, previewSource, "Rle")
 	result.radioSearch = controls.NewRadioButton(theme, result.previewMode, searchFilter, "Search/filter")
 	result.chooser = controls.NewChooser[patterns.Pattern](theme, 38,
 		nil,
@@ -89,6 +93,7 @@ func newPatternsPopout(p *menuPopup, c *Core) *patternsPopout {
 		},
 	)
 	result.chooser.SetText(c.settings.SelectedPattern)
+	result.rle = controls.NewEditor(theme, nil).FontSize(0.9).Mono().MaxShowLines(16).ReadOnly(true)
 	result.resetPatterns(true)
 	return result
 }
@@ -96,6 +101,12 @@ func newPatternsPopout(p *menuPopup, c *Core) *patternsPopout {
 func (p *patternsPopout) patternSelected(pattern *patterns.Pattern) {
 	if pattern != nil {
 		p.core.settings.SelectedPattern = pattern.Name
+		var buf bytes.Buffer
+		if err := patterns.PatternRleEncode(*pattern, &buf); err == nil {
+			p.rle.SetText(buf.String())
+		} else {
+			p.rle.SetText("")
+		}
 	}
 }
 
@@ -263,13 +274,14 @@ func (p *patternsPopout) layout(gtx layout.Context) layout.Dimensions {
 	gtx.Constraints.Min.Y = chd.Size.Y * 20
 	p.previewMode.Update(gtx)
 	p.resetPatterns(false)
-	controls.HandleRadioKeys(gtx, p.radioPreview, p.radioMetadata, p.radioSearch)
+	controls.HandleRadioKeys(gtx, p.radioPreview, p.radioMetadata, p.radioSource, p.radioSearch)
 	return popoutLayout(gtx, func(gtx layout.Context) layout.Dimensions {
 		dims := flexVertical(10,
 			rigid(p.chooser.Layout),
 			rigid(flexHorizontal(10,
 				rigid(p.radioPreview.Layout),
 				rigid(p.radioMetadata.Layout),
+				rigid(p.radioSource.Layout),
 				rigid(p.radioSearch.Layout),
 			)),
 			rigid(func(gtx layout.Context) layout.Dimensions {
@@ -300,6 +312,8 @@ func (p *patternsPopout) layoutPreview(gtx layout.Context, maxWd, maxHt int) lay
 		return verticalCenter(label("(select a pattern)", text.Middle))(gtx)
 	case p.previewMode.Value == previewMetadata:
 		return p.layoutPreviewMetadata(currentPattern, gtx)
+	case p.previewMode.Value == previewSource:
+		return p.layoutPreviewSource(currentPattern, gtx, maxWd, maxHt)
 	default:
 		return p.layoutPreviewImage(currentPattern, gtx, maxWd, maxHt)
 	}
@@ -417,6 +431,15 @@ func (p *patternsPopout) layoutPreviewMetadata(pattern *patterns.Pattern, gtx la
 	)(gtx)
 }
 
+func (p *patternsPopout) layoutPreviewSource(pattern *patterns.Pattern, gtx layout.Context, maxWd, maxHt int) layout.Dimensions {
+	return flexVertical(0,
+		rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = maxWd, maxWd
+			return p.rle.Layout(gtx)
+		}),
+	)(gtx)
+}
+
 func (p *patternsPopout) layoutPreviewImage(pattern *patterns.Pattern, gtx layout.Context, maxWd, maxHt int) layout.Dimensions {
 	if pattern != p.cachedPattern {
 		const minCellSize = 10
@@ -460,5 +483,6 @@ func (p *patternsPopout) hasFocus(gtx layout.Context) bool {
 		p.filterRuleCurrent.IsFocused(gtx) || p.filterWidthMin.IsFocused(gtx) || p.filterWidthMax.IsFocused(gtx) ||
 		p.filterHeightMin.IsFocused(gtx) || p.filterHeightMax.IsFocused(gtx) ||
 		p.filterFilename.IsFocused(gtx) || p.filterOrigin.IsFocused(gtx) || p.filterComment.IsFocused(gtx) ||
-		p.btnFilterApply.IsFocused(gtx) || p.btnFilterClear.IsFocused(gtx)
+		p.btnFilterApply.IsFocused(gtx) || p.btnFilterClear.IsFocused(gtx) ||
+		p.rle.IsFocused(gtx)
 }

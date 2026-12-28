@@ -569,6 +569,11 @@ func buildPromptDialogItem(parent *shortcutPromptDialog, t string, lbl string, i
 					relHeight:     item.float("relHeight", 0),
 					dpi:           item.bool("dpi", false),
 					proportionate: item.bool("proportionate", false),
+					border:        item.bool("border", false),
+					borderColor:   borderColor,
+				}
+				if c := item.color("borderColor"); c != nil {
+					r.borderColor = *c
 				}
 				r.onClick, _ = item.jsFunc("onClick")
 				result = r
@@ -3237,6 +3242,8 @@ type dialogItemImage struct {
 	relHeight     float32
 	dpi           bool
 	proportionate bool
+	border        bool
+	borderColor   color.NRGBA
 	onClick       func(goja.FunctionCall) goja.Value
 }
 
@@ -3429,35 +3436,40 @@ func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, 
 			size.X = int(float64(r.Dx()) * (float64(size.Y) / float64(r.Dy())))
 		}
 	}
-	switch {
-	case i.onClick != nil && (size.X != r.Dx() || size.Y != r.Dy()):
+
+	if i.onClick != nil {
 		if i.clickable.Clicked(gtx) {
 			dlg.jsCall(i.onClick, response)
 			gtx.Execute(op.InvalidateCmd{})
 		}
+	}
+	switch {
+	case i.border && i.onClick != nil:
 		return i.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			defer op.Affine(
-				f32.Affine2D{}.Scale(
-					f32.Point{X: 0, Y: 0},
-					f32.Point{X: float32(size.X) / float32(r.Dx()), Y: float32(size.Y) / float32(r.Dy())}),
-			).Push(gtx.Ops).Pop()
-			paint.NewImageOp(i.image).Add(gtx.Ops)
-			paint.PaintOp{}.Add(gtx.Ops)
-			return layout.Dimensions{Size: size}
+			return widget.Border{Color: i.borderColor, CornerRadius: 0, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 1, Bottom: 1, Left: 1, Right: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return i.layoutImage(gtx, size)
+				})
+			})
 		})
 	case i.onClick != nil:
-		if i.clickable.Clicked(gtx) {
-			dlg.jsCall(i.onClick, response)
-			gtx.Execute(op.InvalidateCmd{})
-		}
 		return i.clickable.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			stack := clip.Rect{Max: size}.Push(gtx.Ops)
-			defer stack.Pop()
-			paint.NewImageOp(i.image).Add(gtx.Ops)
-			paint.PaintOp{}.Add(gtx.Ops)
-			return layout.Dimensions{Size: size}
+			return i.layoutImage(gtx, size)
 		})
-	case size.X != r.Dx() || size.Y != r.Dy():
+	case i.border:
+		return widget.Border{Color: i.borderColor, CornerRadius: 0, Width: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 1, Bottom: 1, Left: 1, Right: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return i.layoutImage(gtx, size)
+			})
+		})
+	default:
+		return i.layoutImage(gtx, size)
+	}
+}
+
+func (i *dialogItemImage) layoutImage(gtx layout.Context, size image.Point) layout.Dimensions {
+	r := i.image.Bounds()
+	if size.X != r.Dx() || size.Y != r.Dy() {
 		defer op.Affine(
 			f32.Affine2D{}.Scale(
 				f32.Point{X: 0, Y: 0},
@@ -3466,13 +3478,12 @@ func (i *dialogItemImage) layout(gtx layout.Context, dlg *shortcutPromptDialog, 
 		paint.NewImageOp(i.image).Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 		return layout.Dimensions{Size: size}
-	default:
-		stack := clip.Rect{Max: size}.Push(gtx.Ops)
-		defer stack.Pop()
-		paint.NewImageOp(i.image).Add(gtx.Ops)
-		paint.PaintOp{}.Add(gtx.Ops)
-		return layout.Dimensions{Size: size}
 	}
+	stack := clip.Rect{Max: size}.Push(gtx.Ops)
+	defer stack.Pop()
+	paint.NewImageOp(i.image).Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+	return layout.Dimensions{Size: size}
 }
 
 type jsItemDecoder map[string]any

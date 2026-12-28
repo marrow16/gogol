@@ -86,7 +86,7 @@ See also [all builds](https://github.com/marrow16/gogol/tree/main/_builds/gui)
 
 Using JavaScript extension [animationSave.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/animationSave.js)...<br>![screenshot](./_screenshots/screenshot_14.png)
 
-Using JavaScript extensions [populationControl2.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/populationControl2.js), [liveStatistics.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/liveStatistics.js) & [liveHeatMap.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/liveHeatMap.js)...<br>![screenshot](./_screenshots/screenshot_15.png)
+Using JavaScript extensions [populationControl.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/populationControl.js), [liveStatistics.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/liveStatistics.js) & [liveHeatMap.js](https://github.com/marrow16/gogol/tree/main/_scripts/javascript/liveHeatMap.js)...<br>![screenshot](./_screenshots/screenshot_15.png)
 
 ![screenshot](./_screenshots/screenshot_16.png)
 

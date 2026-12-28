@@ -153,9 +153,10 @@ var contentShortCutsRef = content{
 			{{codeCopyable(shortcuts.PreviousCollectedRule.Syntax())}, {"Skips to the previous rule in collected rules"}},
 			{{codeCopyable(shortcuts.IterateCollectedRules.Syntax())}, {"Iterates over collected rules"}},
 			{{codeCopyable(shortcuts.ButtonAssign.Syntax())}, {"Assigns statusbar button to the current shortcut"}},
-			{{codeCopyable(shortcuts.ButtonAssign.AltSyntax(1) + ":A|B|C|D|E|F=name")}, {
+			{{codeCopyable(shortcuts.ButtonAssign.AltSyntax(1) + ":btn=name")}, {
 				"Assigns statusbar button to the specified shortcut ", italic("name"), ".\n",
-				italic("Note: If the name is empty, the button is unassigned."),
+				"The ", code(`btn`), " can be \"A\"..\"Z\", \"0\"..\"9\", \"Γ\", \"Δ\", \"Θ\", \"Λ\", \"Ξ\", \"Π\", \"Σ\", \"Φ\", \"Ψ\", \"Ω\", \"+\" or \"-\"",
+				italic("\nNote: If the name is empty, the button is unassigned."),
 			}},
 			{{codeCopyable(shortcuts.Javascript.Syntax())}, {"Executes the specified javascript as part of the shortcut ", italic("(see "), ShortCutsJsRef.linkItalic("javascript reference"), italic(")"), "."}},
 		},
@@ -460,6 +461,13 @@ var contentShortCutsJsRef = content{
 			}},
 			{{codeCopyable(`borders([bool])`)}, {"Gets, and optionally sets, whether cell borders are displayed.", "\nReturns: ", code(`bool`)}},
 			{{codeCopyable(`boundaryMode([string])`)}, {"Gets, and optionally sets, the current grid boundary mode.", "\nReturns: ", code(`string`), " - current boundary mode (", code(`alive`), "|", code(`dead`), ")"}},
+			{{codeCopyable(`buttonAssign([button:string[,shortcut:string])`)}, {
+				"Gets, and optionally sets, button assignment. Assigned buttons appear on the ", StatusBar.link("statusbar"), ".",
+				"\nThe ", code(`button`), " arg can be \"A\"..\"Z\", \"0\"..\"9\", \"Γ\", \"Δ\", \"Θ\", \"Λ\", \"Ξ\", \"Π\", \"Σ\", \"Φ\", \"Ψ\", \"Ω\", \"+\" or \"-\".",
+				" The optional ", code(`shortcut`), " arg specifies the name of the shortcut.",
+				"\nReturns: ", code(`string`), " - the shortcut assigned to the specified button.",
+				italic("\nNote: When no args are specified, returns all current button assignments."),
+			}},
 			{{codeCopyable(`cell(x:int,y:int[,bool])`)}, {
 				"Gets, and optionally sets, a specific cell in the grid.",
 				"\n", italic("Note: For large drawing operations, performance is better by creating and drawing a pattern."),
@@ -758,6 +766,11 @@ var contentShortCutsJsRef = content{
 				"\nThe second, string, arg is the filename - if omitted, a default filename is used.",
 				" The third, optional, arg is an object for the image metadata.",
 				"\nReturns: none (", code(`undefined`), ")",
+			}},
+			{{codeCopyable(`shortcuts([name:string[,actions:string]])`)}, {
+				"Gets, and optionally sets, a shortcut.",
+				"\nReturns: ", code(`[]string`), " - the shortcut actions.",
+				italic("\nNote: When no args are specified, returns an array of all shortcut names."),
 			}},
 			{{codeCopyable(`sleep([int])`)}, {"Sleeps for a given ", italic("ms"), " (millisecond) period. If the arg is omitted, sleeps for 1 second.", "\nReturns: none (", code(`undefined`), ")"}},
 			{{codeCopyable(`snapshot()`)}, {"Snapshots the current grid", "\nReturns: none (", code(`undefined`), ")"}},
@@ -1356,10 +1369,13 @@ var patternObject = expandable{indent: 10, rightMargin: 10, border: true, title:
 	hanging{indent: 10, prefix: content{codeCopyable(".Height:int")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Name:string")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Origination:string")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".Position:[]int")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".RelPosition:[]int")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Rule:Rule")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Width:int")}},
 	"and the following methods:",
-	hanging{indent: 10, prefix: content{codeCopyable(".Reflected():Pattern")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".ReflectHorizontally():Pattern")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".ReflectVertically():Pattern")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Rle():string")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Rotated(r:int):Pattern")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".ShiftedDown():Pattern")}},
@@ -1367,6 +1383,29 @@ var patternObject = expandable{indent: 10, rightMargin: 10, border: true, title:
 	hanging{indent: 10, prefix: content{codeCopyable(".ShiftedRight():Pattern")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".ShiftedUp():Pattern")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Trimmed():Pattern")}},
+	hanging{indent: 10, prefix: content{
+		codeCopyable(".Phases(maxSteps:int,popFactor:int,sizeFactor:int):array"),
+		indent{indent: 10, content: content{
+			"Args:",
+			hanging{indent: 0, prefix: content{code(`maxSteps`)}, content: " - the maximum number of steps."},
+			hanging{indent: 0, prefix: content{code(`popFactor`)}, content: " - the factor by which the population can grow or shrink (1 to n)."},
+			hanging{indent: 0, prefix: content{code(`sizeFactor`)}, content: " - the factor by which the overall size can grow or shrink (3 to n)."},
+			"Returns an array:",
+			hanging{indent: 0, prefix: content{code(`[0]`), " - "}, content: content{
+				"an array of the phase patterns.",
+				italic("\nNote: The "), code(`Position`), italic(" property of each phase pattern will be relative the original pattern."),
+			}},
+			hanging{indent: 0, prefix: content{code(`[1]`), " - "}, content: content{
+				"an int representing why the phasing stopped:",
+				hanging{indent: 8, prefix: content{code(`0`)}, content: " repeat detected."},
+				hanging{indent: 8, prefix: content{code(`1`)}, content: " stopped (no changes)."},
+				hanging{indent: 8, prefix: content{code(`2`)}, content: " extinct (no cells alive)."},
+				hanging{indent: 8, prefix: content{code(`3`)}, content: " growth exceeded population factor."},
+				hanging{indent: 8, prefix: content{code(`4`)}, content: " shrinkage exceeded population factor."},
+				hanging{indent: 8, prefix: content{code(`5`)}, content: " exceeded maximum steps."},
+			}},
+		}},
+	}},
 }}
 
 var metaRuleObject = expandable{indent: 10, rightMargin: 10, border: true, title: "MetaRule object", content: content{
@@ -1393,7 +1432,7 @@ var statisticsInstrumentObject = expandable{indent: 10, rightMargin: 10, border:
 	"provides the following methods:",
 	hanging{indent: 10, prefix: content{codeCopyable(".Last(n:int):[]StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Latest():StepStatistic")}},
-	hanging{indent: 10, prefix: content{codeCopyable(".Since(stepNo:int):[]StepStatistic")}},
+	hanging{indent: 10, prefix: content{codeCopyable(".Since(stepNo:int,max:int):[]StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".Stats():[]StepStatistic")}},
 	hanging{indent: 10, prefix: content{codeCopyable(".StepsCount():int")}},
 	"\nThe ", code(`StepStatistic`), " object has the following properties:",

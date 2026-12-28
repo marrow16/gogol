@@ -53,8 +53,11 @@ var contentStatusBar = content{
 		prefix:  content{iconSkipBackward, " - "},
 		content: content{"skip backward the simulation ", keys{altMac, keyBack}},
 	},
-	indent{indent: 10, content: content{
-		"There are also six user definable buttons: ", iconA, " ", iconB, " ", iconC, " ", iconD, " ", iconE, " ", iconF,
-		" - which can be assigned to shortcuts using ", code("button\u2011assign"), italic(" (see "), ShortCutsRef.linkItalic("shortcut actions"), italic(")."),
+	indent{indent: 10, spaceBefore: 8, content: content{
+		"There are also 48 user definable buttons: ", iconA, "...", iconZ, " , ",
+		icon0, "...", icon9, " , ",
+		iconGamma, " , ", iconDelta, " , ", iconTheta, " , ", iconLambda, " , ", iconXi, " , ", iconPi, " , ", iconSigma, " , ", iconPhi, " , ", iconPsi, " , ", iconOmega,
+		" , ", iconPlus, " & ", iconMinus,
+		"\n - which can be assigned to shortcuts using ", code("button\u2011assign"), italic(" (see "), ShortCutsRef.linkItalic("shortcut actions"), italic(")."),
 	}},
 }

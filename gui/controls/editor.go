@@ -31,6 +31,11 @@ func NewEditor(theme *material.Theme, fn func(text string, gtx layout.Context)) 
 	}
 }
 
+func (i *Editor) ReadOnly(ro bool) *Editor {
+	i.editor.ReadOnly = ro
+	return i
+}
+
 func (i *Editor) MaxShowLines(n int) *Editor {
 	i.showLines = n
 	return i

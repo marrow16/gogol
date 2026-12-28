@@ -557,6 +557,13 @@ func (d *shortcutPromptDialog) Close() {
 	}
 }
 
+func (d *shortcutPromptDialog) WindowFocused() bool {
+	if d.inWindow() {
+		return d.window.focused
+	}
+	return false
+}
+
 func (d *shortcutPromptDialog) Minimize() {
 	if d.inWindow() {
 		d.window.minimize()
